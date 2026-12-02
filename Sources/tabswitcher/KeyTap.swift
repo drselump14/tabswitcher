@@ -9,6 +9,7 @@ private enum Key {
     static let j: Int64 = 38
     static let k: Int64 = 40
     static let s: Int64 = 1
+    static let v: Int64 = 9
     static let esc: Int64 = 53
     static let ret: Int64 = 36
     static let enter: Int64 = 76
@@ -20,8 +21,8 @@ private enum Key {
 /// Global keyboard hook. While the switcher is open it swallows every key.
 ///
 /// Hold mode (cmd held):  tab / cmd+n / down = next, shift+tab / cmd+p / ` / up = previous,
-///                        cmd+s = search, esc = cancel, return or releasing cmd = switch.
-/// Search mode:           type to filter, cmd/ctrl+n|p or arrows to move, return = switch, esc = cancel.
+///                        cmd+s = search, cmd+v = toggle preview, esc = cancel, return or releasing cmd = switch.
+/// Search mode:           type to filter, cmd/ctrl+n|p or arrows to move, cmd+v = preview, return = switch, esc = cancel.
 final class KeyTap {
     private let switcher: Switcher
     private var tap: CFMachPort?
@@ -84,6 +85,7 @@ final class KeyTap {
                 case Key.n, Key.j, Key.down: action = { [s = switcher] in s.move(1) }
                 case Key.p, Key.k, Key.up, Key.grave: action = { [s = switcher] in s.move(-1) }
                 case Key.s: action = { [s = switcher] in s.enterSearch() }
+                case Key.v: action = { [s = switcher] in s.togglePreview() }
                 case Key.esc: action = { [s = switcher] in s.cancel() }
                 case Key.ret, Key.enter: action = { [s = switcher] in s.commit() }
                 default: action = nil
@@ -97,6 +99,7 @@ final class KeyTap {
                 case Key.tab: action = { [s = switcher] in s.move(shift ? -1 : 1) }
                 case Key.n where cmd || ctrl: action = { [s = switcher] in s.move(1) }
                 case Key.p where cmd || ctrl: action = { [s = switcher] in s.move(-1) }
+                case Key.v where cmd: action = { [s = switcher] in s.togglePreview() }
                 case Key.backspace: action = { [s = switcher] in s.backspace(word: alt || ctrl) }
                 default:
                     if cmd || ctrl {

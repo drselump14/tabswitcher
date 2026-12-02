@@ -77,6 +77,11 @@ final class SwitcherPanel {
         }
     }
 
+    func setPreviewEnabled(_ on: Bool) {
+        showPreview = on
+        if !on { previewView.image = nil }
+    }
+
     func dismiss() {
         window.orderOut(nil)
         previewView.image = nil

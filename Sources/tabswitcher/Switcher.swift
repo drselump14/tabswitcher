@@ -13,6 +13,8 @@ final class Switcher {
     private var all: [WinItem] = []
     private var filtered: [WinItem] = []
     private var selected = 0
+    /// Starts from config `preview`; cmd+v flips it until the config file changes.
+    private var previewOn = false
 
     init(store: WindowStore, configStore: ConfigStore) {
         self.store = store
@@ -27,7 +29,7 @@ final class Switcher {
     // MARK: Actions
 
     func open(reverse: Bool = false) {
-        configStore.reloadIfChanged()
+        if configStore.reloadIfChanged() { previewOn = configStore.config.preview }
         let cfg = configStore.config
         all = store.ordered(cfg)
         active = true
@@ -35,9 +37,9 @@ final class Switcher {
         query = ""
         filtered = all
         selected = filtered.count > 1 ? (reverse ? filtered.count - 1 : 1) : 0
-        panel.present(maxRows: cfg.maxRows, preview: cfg.preview)
+        panel.present(maxRows: cfg.maxRows, preview: previewOn)
         render()
-        if cfg.preview { preview.begin() }
+        if previewOn { preview.begin() }
 
         // Refresh titles / new windows behind the scenes; keep the selection.
         store.refresh { [weak self] in
@@ -51,6 +53,14 @@ final class Switcher {
     func move(_ delta: Int) {
         guard active, !filtered.isEmpty else { return }
         selected = (selected + delta + filtered.count) % filtered.count
+        render()
+    }
+
+    func togglePreview() {
+        guard active else { return }
+        previewOn.toggle()
+        panel.setPreviewEnabled(previewOn)
+        if previewOn { preview.begin() } else { preview.end() }
         render()
     }
 
@@ -124,7 +134,7 @@ final class Switcher {
 
     private func render() {
         panel.update(items: filtered, selected: selected, searchMode: searchMode, query: query)
-        if configStore.config.preview {
+        if previewOn {
             let item = filtered.indices.contains(selected) ? filtered[selected] : nil
             preview.request(item?.id) { [weak self] image in
                 self?.panel.setPreview(image)

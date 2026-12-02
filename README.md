@@ -10,6 +10,7 @@ Vertical, keyboard-driven window switcher for macOS (a Contexts-style clone).
 | hold `cmd` | `tab` / `n` / `j` / `↓` | next |
 | hold `cmd` | `shift+tab` / `p` / `k` / `↑` / `` ` `` | previous |
 | hold `cmd` | `s` | search mode |
+| hold `cmd` / search | `cmd+v` | toggle preview (until `preview:` in the config changes) |
 | hold `cmd` | release `cmd`, `return` | switch |
 | any | `esc` | cancel |
 | search | type | fuzzy filter (app name + title, space-separated terms) |
