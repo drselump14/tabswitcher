@@ -30,11 +30,11 @@ final class PreviewProvider {
         debounce?.cancel()
         guard let id else { done(nil); return }
         if let img = cache[id] { done(img); return }
-        done(nil)
+        // Keep showing the previous thumbnail until this one arrives (less flicker).
         let work = DispatchWorkItem { [weak self] in
             self?.capture(id) { img in
-                guard let self, let img else { return }
-                self.cache[id] = img
+                guard let self else { return }
+                if let img { self.cache[id] = img }
                 if gen == self.generation { done(img) }
             }
         }

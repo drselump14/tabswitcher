@@ -14,7 +14,7 @@ final class SwitcherPanel {
     private let effect = NSVisualEffectView()
     private let header = NSTextField(labelWithString: "")
     private let empty = NSTextField(labelWithString: "No windows")
-    private let previewView = NSImageView()
+    private let previewPanel = PreviewPanel()
     private var rows: [RowView] = []
     private var maxRows = 12
     private var showPreview = false
@@ -51,19 +51,15 @@ final class SwitcherPanel {
         empty.textColor = .secondaryLabelColor
         effect.addSubview(empty)
 
-        previewView.imageScaling = .scaleProportionallyUpOrDown
-        previewView.wantsLayer = true
-        previewView.layer?.cornerRadius = 6
-        previewView.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.25).cgColor
-        effect.addSubview(previewView)
     }
 
-    func present(maxRows: Int, preview: Bool, previewWidth: Int) {
+    func present(maxRows: Int, preview: Bool, previewWidth: Int, previewOpacity: Double) {
         self.maxRows = maxRows
         self.showPreview = preview
         self.previewWidth = CGFloat(previewWidth)
+        previewPanel.opacity = previewOpacity
         top = 0
-        previewView.image = nil
+        previewPanel.clear()
         let mouse = NSEvent.mouseLocation
         screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
         while rows.count < maxRows {
@@ -79,16 +75,18 @@ final class SwitcherPanel {
 
     func setPreviewEnabled(_ on: Bool) {
         showPreview = on
-        if !on { previewView.image = nil }
+        if !on { previewPanel.clear() }
     }
 
     func dismiss() {
         window.orderOut(nil)
-        previewView.image = nil
+        previewPanel.clear()
     }
 
     func setPreview(_ image: NSImage?) {
-        previewView.image = image
+        guard showPreview, window.isVisible, let image else { previewPanel.clear(); return }
+        let sf = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        previewPanel.show(image, beside: window.frame, in: sf, maxWidth: previewWidth)
     }
 
     func update(items: [WinItem], selected: Int, searchMode: Bool, query: String) {
@@ -99,13 +97,8 @@ final class SwitcherPanel {
 
         let hdr = searchMode ? headerH : 0
         let listH = CGFloat(max(visible, 1)) * rowH
-        var innerH = hdr + listH
-        let sf = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        // Preview: requested width, but never wider than the screen allows; 16:10 box.
-        let previewW = max(200, min(previewWidth, sf.width - listW - pad * 3 - 80))
-        if showPreview { innerH = max(innerH, min(previewW * 0.625, sf.height - pad * 2 - 80)) }
-        let width = listW + (showPreview ? previewW + pad : 0) + pad * 2
-        let height = innerH + pad * 2
+        let width = listW + pad * 2
+        let height = hdr + listH + pad * 2
 
         // Layout top-down (AppKit y is bottom-up).
         var y = height - pad
@@ -129,14 +122,72 @@ final class SwitcherPanel {
             y -= rowH
         }
 
-        previewView.isHidden = !showPreview
-        if showPreview {
-            previewView.frame = NSRect(x: pad * 2 + listW, y: pad, width: previewW, height: innerH)
-        }
-
-        let origin = NSPoint(x: sf.midX - width / 2, y: sf.midY - height / 2 + sf.height * 0.1)
-        window.setFrame(NSRect(origin: origin, size: NSSize(width: width, height: height)), display: true)
+        // Always dead center of the screen; the preview panel moves around it.
+        let sf = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let frame = NSRect(x: (sf.midX - width / 2).rounded(), y: (sf.midY - height / 2).rounded(),
+                           width: width, height: height)
+        window.setFrame(frame, display: true)
         if !window.isVisible { window.orderFrontRegardless() }
+        if showPreview { previewPanel.reposition(beside: frame, in: sf, maxWidth: previewWidth) }
+    }
+}
+
+/// Separate floating panel for the window thumbnail: no background, sized to the
+/// captured window's aspect ratio, limited only by the screen.
+private final class PreviewPanel {
+    var opacity: Double = 0.85
+    private let window: NSPanel
+    private let imageView = NSImageView()
+    private var image: NSImage?
+    private let gap: CGFloat = 16
+    private let margin: CGFloat = 24
+
+    init() {
+        window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300),
+                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.level = .popUpMenu
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.hasShadow = true
+        window.hidesOnDeactivate = false
+        window.isReleasedWhenClosed = false
+        window.ignoresMouseEvents = true
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
+        imageView.imageScaling = .scaleProportionallyUpOrDown
+        imageView.wantsLayer = true
+        imageView.layer?.cornerRadius = 10
+        imageView.layer?.masksToBounds = true
+        window.contentView = imageView
+    }
+
+    func clear() {
+        image = nil
+        imageView.image = nil
+        window.orderOut(nil)
+    }
+
+    func show(_ img: NSImage, beside main: NSRect, in sf: NSRect, maxWidth: CGFloat) {
+        image = img
+        imageView.image = img
+        window.alphaValue = opacity
+        reposition(beside: main, in: sf, maxWidth: maxWidth)
+        if !window.isVisible { window.orderFrontRegardless() }
+    }
+
+    /// Right of the list if it fits best, otherwise left; vertically centered on the list.
+    func reposition(beside main: NSRect, in sf: NSRect, maxWidth: CGFloat) {
+        guard let img = image, img.size.width > 0, img.size.height > 0 else { return }
+        let rightSpace = sf.maxX - main.maxX - gap - margin
+        let leftSpace = main.minX - sf.minX - gap - margin
+        let onRight = rightSpace >= min(maxWidth, leftSpace)
+        let boxW = max(120, min(maxWidth, onRight ? rightSpace : leftSpace))
+        let boxH = sf.height - margin * 2
+        let scale = min(boxW / img.size.width, boxH / img.size.height)
+        let w = (img.size.width * scale).rounded(), h = (img.size.height * scale).rounded()
+        let x = onRight ? main.maxX + gap : main.minX - gap - w
+        var y = main.midY - h / 2
+        y = min(max(y, sf.minY + margin), sf.maxY - margin - h)
+        window.setFrame(NSRect(x: x, y: y, width: w, height: h), display: true)
     }
 }
 
