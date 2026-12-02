@@ -37,7 +37,7 @@ final class Switcher {
         query = ""
         filtered = all
         selected = filtered.count > 1 ? (reverse ? filtered.count - 1 : 1) : 0
-        panel.present(maxRows: cfg.maxRows, preview: previewOn)
+        panel.present(maxRows: cfg.maxRows, preview: previewOn, previewWidth: cfg.previewWidth)
         render()
         if previewOn { preview.begin() }
 
@@ -53,6 +53,29 @@ final class Switcher {
     func move(_ delta: Int) {
         guard active, !filtered.isEmpty else { return }
         selected = (selected + delta + filtered.count) % filtered.count
+        render()
+    }
+
+    /// cmd+w: close the selected window; the switcher stays open.
+    func closeSelected() {
+        guard active, filtered.indices.contains(selected) else { return }
+        let w = filtered[selected]
+        store.close(w)
+        drop { $0.id == w.id }
+    }
+
+    /// cmd+q: quit the selected window's app; the switcher stays open.
+    func quitSelectedApp() {
+        guard active, filtered.indices.contains(selected) else { return }
+        let w = filtered[selected]
+        store.quit(pid: w.pid)
+        drop { $0.pid == w.pid }
+    }
+
+    private func drop(_ gone: (WinItem) -> Bool) {
+        all.removeAll(where: gone)
+        filtered.removeAll(where: gone)
+        selected = min(selected, max(0, filtered.count - 1))
         render()
     }
 

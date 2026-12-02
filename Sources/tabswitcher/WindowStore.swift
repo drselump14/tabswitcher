@@ -29,6 +29,9 @@ final class WindowStore {
     private var pendingCompletions: [() -> Void] = []
     private var refreshDebounce: DispatchWorkItem?
     private let ownPID = ProcessInfo.processInfo.processIdentifier
+    /// Just closed / quit; a scan already in flight must not bring them back.
+    private var closedIDs: [CGWindowID: Date] = [:]
+    private var quitPIDs: [pid_t: Date] = [:]
 
     func start() {
         AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.3)
@@ -99,6 +102,32 @@ final class WindowStore {
         }
     }
 
+    /// Presses the window's close button. If the app asks to save, the window
+    /// stays and the next scan brings it back.
+    func close(_ w: WinItem) {
+        closedIDs[w.id] = Date()
+        forget { $0.id == w.id }
+        let ax = w.ax
+        scanQueue.async {
+            if let button: AXUIElement = axCopy(ax, kAXCloseButtonAttribute) {
+                AXUIElementPerformAction(button, kAXPressAction as CFString)
+            }
+        }
+        scheduleRefresh(after: 0.5)
+    }
+
+    func quit(pid: pid_t) {
+        quitPIDs[pid] = Date()
+        forget { $0.pid == pid }
+        NSRunningApplication(processIdentifier: pid)?.terminate()
+    }
+
+    private func forget(_ gone: (WinItem) -> Bool) {
+        let ids = items.values.filter(gone).map(\.id)
+        ids.forEach { items[$0] = nil }
+        mru.removeAll { ids.contains($0) }
+    }
+
     // MARK: Refresh
 
     func scheduleRefresh(after delay: TimeInterval = 0.3) {
@@ -127,7 +156,10 @@ final class WindowStore {
     }
 
     private func applyScan(_ r: ScanResult) {
-        items = r.items
+        let cutoff = Date().addingTimeInterval(-2)
+        closedIDs = closedIDs.filter { $0.value > cutoff }
+        quitPIDs = quitPIDs.filter { $0.value > cutoff }
+        items = r.items.filter { closedIDs[$0.key] == nil && quitPIDs[$0.value.pid] == nil }
         unresolvable = r.unresolvable
         // Seed MRU: keep existing order, then front-to-back z-order of new windows.
         mru.removeAll { items[$0] == nil }

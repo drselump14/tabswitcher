@@ -11,6 +11,8 @@ Vertical, keyboard-driven window switcher for macOS (a Contexts-style clone).
 | hold `cmd` | `shift+tab` / `p` / `k` / `↑` / `` ` `` | previous |
 | hold `cmd` | `s` | search mode |
 | hold `cmd` / search | `cmd+v` | toggle preview (until `preview:` in the config changes) |
+| hold `cmd` / search | `cmd+w` | close selected window (switcher stays open) |
+| hold `cmd` / search | `cmd+q` | quit selected window's app (switcher stays open) |
 | hold `cmd` | release `cmd`, `return` | switch |
 | any | `esc` | cancel |
 | search | type | fuzzy filter (app name + title, space-separated terms) |
@@ -27,6 +29,7 @@ opens; a broken file keeps the last good config and logs the error):
 
 ```yaml
 preview: false        # thumbnail of the selected window (Screen Recording permission)
+preview_width: 900    # points; height is 16:10, clamped to the screen
 max_rows: 12
 show_minimized: true
 show_hidden: true

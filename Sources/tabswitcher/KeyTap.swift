@@ -10,6 +10,8 @@ private enum Key {
     static let k: Int64 = 40
     static let s: Int64 = 1
     static let v: Int64 = 9
+    static let w: Int64 = 13
+    static let q: Int64 = 12
     static let esc: Int64 = 53
     static let ret: Int64 = 36
     static let enter: Int64 = 76
@@ -21,7 +23,8 @@ private enum Key {
 /// Global keyboard hook. While the switcher is open it swallows every key.
 ///
 /// Hold mode (cmd held):  tab / cmd+n / down = next, shift+tab / cmd+p / ` / up = previous,
-///                        cmd+s = search, cmd+v = toggle preview, esc = cancel, return or releasing cmd = switch.
+///                        cmd+s = search, cmd+v = toggle preview, cmd+w = close window,
+///                        cmd+q = quit app, esc = cancel, return or releasing cmd = switch.
 /// Search mode:           type to filter, cmd/ctrl+n|p or arrows to move, cmd+v = preview, return = switch, esc = cancel.
 final class KeyTap {
     private let switcher: Switcher
@@ -86,6 +89,8 @@ final class KeyTap {
                 case Key.p, Key.k, Key.up, Key.grave: action = { [s = switcher] in s.move(-1) }
                 case Key.s: action = { [s = switcher] in s.enterSearch() }
                 case Key.v: action = { [s = switcher] in s.togglePreview() }
+                case Key.w: action = { [s = switcher] in s.closeSelected() }
+                case Key.q: action = { [s = switcher] in s.quitSelectedApp() }
                 case Key.esc: action = { [s = switcher] in s.cancel() }
                 case Key.ret, Key.enter: action = { [s = switcher] in s.commit() }
                 default: action = nil
@@ -100,6 +105,8 @@ final class KeyTap {
                 case Key.n where cmd || ctrl: action = { [s = switcher] in s.move(1) }
                 case Key.p where cmd || ctrl: action = { [s = switcher] in s.move(-1) }
                 case Key.v where cmd: action = { [s = switcher] in s.togglePreview() }
+                case Key.w where cmd: action = { [s = switcher] in s.closeSelected() }
+                case Key.q where cmd: action = { [s = switcher] in s.quitSelectedApp() }
                 case Key.backspace: action = { [s = switcher] in s.backspace(word: alt || ctrl) }
                 default:
                     if cmd || ctrl {

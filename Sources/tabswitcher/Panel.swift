@@ -4,8 +4,6 @@ private let rowH: CGFloat = 36
 private let listW: CGFloat = 620
 private let pad: CGFloat = 8
 private let headerH: CGFloat = 34
-private let previewW: CGFloat = 440
-private let minPreviewH: CGFloat = 280
 
 /// Borderless, non-activating panel: showing it never steals focus from the
 /// app you are switching away from.
@@ -20,6 +18,7 @@ final class SwitcherPanel {
     private var rows: [RowView] = []
     private var maxRows = 12
     private var showPreview = false
+    private var previewWidth: CGFloat = 900
     private var top = 0
     private var screen: NSScreen?
 
@@ -59,9 +58,10 @@ final class SwitcherPanel {
         effect.addSubview(previewView)
     }
 
-    func present(maxRows: Int, preview: Bool) {
+    func present(maxRows: Int, preview: Bool, previewWidth: Int) {
         self.maxRows = maxRows
         self.showPreview = preview
+        self.previewWidth = CGFloat(previewWidth)
         top = 0
         previewView.image = nil
         let mouse = NSEvent.mouseLocation
@@ -100,7 +100,10 @@ final class SwitcherPanel {
         let hdr = searchMode ? headerH : 0
         let listH = CGFloat(max(visible, 1)) * rowH
         var innerH = hdr + listH
-        if showPreview { innerH = max(innerH, minPreviewH) }
+        let sf = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        // Preview: requested width, but never wider than the screen allows; 16:10 box.
+        let previewW = max(200, min(previewWidth, sf.width - listW - pad * 3 - 80))
+        if showPreview { innerH = max(innerH, min(previewW * 0.625, sf.height - pad * 2 - 80)) }
         let width = listW + (showPreview ? previewW + pad : 0) + pad * 2
         let height = innerH + pad * 2
 
@@ -131,7 +134,6 @@ final class SwitcherPanel {
             previewView.frame = NSRect(x: pad * 2 + listW, y: pad, width: previewW, height: innerH)
         }
 
-        let sf = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         let origin = NSPoint(x: sf.midX - width / 2, y: sf.midY - height / 2 + sf.height * 0.1)
         window.setFrame(NSRect(origin: origin, size: NSSize(width: width, height: height)), display: true)
         if !window.isVisible { window.orderFrontRegardless() }
