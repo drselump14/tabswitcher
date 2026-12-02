@@ -38,7 +38,7 @@ final class Switcher {
         filtered = all
         selected = filtered.count > 1 ? (reverse ? filtered.count - 1 : 1) : 0
         panel.present(maxRows: cfg.maxRows, preview: previewOn, previewWidth: cfg.previewWidth,
-                      previewOpacity: cfg.previewOpacity)
+                      previewOpacity: cfg.previewOpacity, listOpacity: cfg.listOpacity)
         render()
         if previewOn { preview.begin() }
 

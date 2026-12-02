@@ -30,7 +30,8 @@ opens; a broken file keeps the last good config and logs the error):
 ```yaml
 preview: false        # thumbnail of the selected window (Screen Recording permission)
 preview_width: 900    # max width (points); own panel beside the list, height follows the window shape
-preview_opacity: 0.85 # 0.1 faint .. 1.0 solid
+list_opacity: 0.85    # 0.1 faint .. 1.0 solid
+preview_opacity: 1.0
 max_rows: 12
 show_minimized: true
 show_hidden: true

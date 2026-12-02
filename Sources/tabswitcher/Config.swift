@@ -25,7 +25,8 @@ struct Config {
     var showMinimized = true
     var showHidden = true
     var previewWidth = 900
-    var previewOpacity = 0.85
+    var previewOpacity = 1.0
+    var listOpacity = 0.85
     var ignore: [IgnoreRule] = []
 
     static let dir = FileManager.default.homeDirectoryForCurrentUser
@@ -79,6 +80,7 @@ private struct RawConfig: Decodable {
     var show_hidden: Bool?
     var preview_width: Int?
     var preview_opacity: Double?
+    var list_opacity: Double?
     var ignore: [RawRule]?
 }
 
@@ -98,6 +100,7 @@ func parseConfig(_ text: String) throws -> Config {
     if let v = raw.show_hidden { cfg.showHidden = v }
     if let v = raw.preview_width { cfg.previewWidth = max(200, v) }
     if let v = raw.preview_opacity { cfg.previewOpacity = min(1, max(0.1, v)) }
+    if let v = raw.list_opacity { cfg.listOpacity = min(1, max(0.1, v)) }
     for (i, r) in (raw.ignore ?? []).enumerated() {
         var rule = IgnoreRule(app: r.app, bundleID: r.bundle_id)
         if let t = r.title {
@@ -116,8 +119,9 @@ let defaultConfig = """
 preview: false
 # Max preview width in points; height follows the window's shape, limited by the screen.
 preview_width: 900
-# Preview transparency, 0.1 (faint) to 1.0 (solid).
-preview_opacity: 0.85
+# Transparency, 0.1 (faint) to 1.0 (solid).
+list_opacity: 0.85
+preview_opacity: 1.0
 
 # Rows visible at once; the list scrolls past this.
 max_rows: 12

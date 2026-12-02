@@ -53,7 +53,8 @@ final class SwitcherPanel {
 
     }
 
-    func present(maxRows: Int, preview: Bool, previewWidth: Int, previewOpacity: Double) {
+    func present(maxRows: Int, preview: Bool, previewWidth: Int, previewOpacity: Double, listOpacity: Double) {
+        window.alphaValue = listOpacity
         self.maxRows = maxRows
         self.showPreview = preview
         self.previewWidth = CGFloat(previewWidth)
@@ -135,7 +136,7 @@ final class SwitcherPanel {
 /// Separate floating panel for the window thumbnail: no background, sized to the
 /// captured window's aspect ratio, limited only by the screen.
 private final class PreviewPanel {
-    var opacity: Double = 0.85
+    var opacity: Double = 1.0
     private let window: NSPanel
     private let imageView = NSImageView()
     private var image: NSImage?
