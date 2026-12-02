@@ -1,0 +1,91 @@
+import AppKit
+import ApplicationServices
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    let configStore = ConfigStore()
+    let store = WindowStore()
+    var switcher: Switcher!
+    var keyTap: KeyTap!
+    var statusItem: NSStatusItem?
+    var trustTimer: Timer?
+
+    func applicationDidFinishLaunching(_ note: Notification) {
+        switcher = Switcher(store: store, configStore: configStore)
+        keyTap = KeyTap(switcher: switcher)
+        setupMenu()
+
+        let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+        if AXIsProcessTrustedWithOptions(opts) {
+            startEngine()
+        } else {
+            NSLog("tabswitcher: waiting for Accessibility permission")
+            trustTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] t in
+                if AXIsProcessTrusted() {
+                    t.invalidate()
+                    self?.startEngine()
+                }
+            }
+        }
+    }
+
+    private func startEngine() {
+        store.start()
+        if !keyTap.start() {
+            NSLog("tabswitcher: failed to create event tap")
+            let a = NSAlert()
+            a.messageText = "tabswitcher could not install its keyboard hook"
+            a.informativeText = "Check System Settings → Privacy & Security → Accessibility, then relaunch."
+            a.runModal()
+            NSApp.terminate(nil)
+        }
+    }
+
+    private func setupMenu() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        item.button?.image = NSImage(systemSymbolName: "rectangle.stack", accessibilityDescription: "tabswitcher")
+        let menu = NSMenu()
+        menu.addItem(withTitle: "Edit Config…", action: #selector(openConfig), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Refresh Windows", action: #selector(refresh), keyEquivalent: "").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Quit tabswitcher", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        item.menu = menu
+        statusItem = item
+    }
+
+    @objc private func openConfig() { NSWorkspace.shared.open(Config.path) }
+    @objc private func refresh() { store.refresh() }
+}
+
+// `tabswitcher --list`: print what the switcher would show, then exit.
+if CommandLine.arguments.contains("--list") {
+    guard AXIsProcessTrusted() else {
+        print("no Accessibility permission for this process"); exit(1)
+    }
+    let cfg = ConfigStore().config
+    let store = WindowStore()
+    let t0 = Date()
+    store.refresh {
+        let ms = Int(Date().timeIntervalSince(t0) * 1000)
+        let shown = store.ordered(cfg)
+        for w in shown {
+            let flag = w.minimized ? " [min]" : (w.hidden ? " [hidden]" : "")
+            print("\(w.id)\t\(w.appName)\t\(w.displayTitle)\(flag)")
+        }
+        print("-- \(shown.count) shown, \(store.items.count - shown.count) ignored, scan \(ms) ms")
+        exit(0)
+    }
+    RunLoop.main.run()
+}
+
+// Single instance.
+let me = ProcessInfo.processInfo.processIdentifier
+if let bid = Bundle.main.bundleIdentifier,
+   NSRunningApplication.runningApplications(withBundleIdentifier: bid).contains(where: { $0.processIdentifier != me }) {
+    exit(0)
+}
+
+let app = NSApplication.shared
+let delegate = AppDelegate()
+app.delegate = delegate
+app.setActivationPolicy(.accessory)
+app.run()

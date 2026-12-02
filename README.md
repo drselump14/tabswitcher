@@ -1,0 +1,59 @@
+# tabswitcher
+
+Vertical, keyboard-driven window switcher for macOS (a Contexts-style clone).
+
+## Keys
+
+| Mode | Key | Action |
+|---|---|---|
+| — | `cmd+tab` (`cmd+shift+tab`) | open, select previous window (last window) |
+| hold `cmd` | `tab` / `n` / `j` / `↓` | next |
+| hold `cmd` | `shift+tab` / `p` / `k` / `↑` / `` ` `` | previous |
+| hold `cmd` | `s` | search mode |
+| hold `cmd` | release `cmd`, `return` | switch |
+| any | `esc` | cancel |
+| search | type | fuzzy filter (app name + title, space-separated terms) |
+| search | `cmd`/`ctrl` + `n`/`p`, `↑`/`↓`, `tab` | move |
+| search | `return` | switch |
+| search | `backspace` (`opt`/`ctrl` = word) | delete |
+
+Clicking a row also switches.
+
+## Config
+
+`~/.config/tabswitcher/config.toml` (created on first run, re-read when the switcher opens):
+
+```toml
+preview = false        # thumbnail of the selected window (Screen Recording permission)
+max_rows = 12
+show_minimized = true
+show_hidden = true
+
+[[ignore]]             # every field given must match
+bundle_id = "com.microsoft.teams"
+title = '^Microsoft Teams Notification$'   # regex; app = "Name" also works
+```
+
+## Build / install
+
+```sh
+make install                # builds, signs, copies to ~/Applications, launches
+make app SIGN_ID=-          # ad-hoc signing if you have no identity
+.build/release/tabswitcher --list   # print the window list and exit (debug)
+TABSWITCHER_DEBUG=1 ...     # log slow per-app scans
+```
+
+Needs **Accessibility** permission (keyboard hook, window control). Turn off any
+other app's `cmd+tab` (Contexts: Preferences → Switchers) so they don't both grab it.
+
+## How it works
+
+- Window list: Accessibility API per app, plus brute-forced AX element tokens
+  (`_AXUIElementCreateWithRemoteToken`) for windows on other Spaces. Scans run on a
+  background queue, apps in parallel, so the panel opens from a cached list.
+- MRU order: `AXObserver` focus notifications + app activation.
+- Focus: `_SLPSSetFrontProcessWithOptions` + synthetic key-window event + `AXRaise`,
+  which also jumps to other Spaces.
+- Keys: a session `CGEventTap`; the panel is a non-activating `NSPanel`, so
+  search typing is captured by the tap and focus never leaves your app.
+- Preview: ScreenCaptureKit single-window screenshot, debounced and cached per open.
