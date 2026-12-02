@@ -21,17 +21,20 @@ Clicking a row also switches.
 
 ## Config
 
-`~/.config/tabswitcher/config.toml` (created on first run, re-read when the switcher opens):
+`~/.config/tabswitcher/config.yaml` (created on first run, re-read when the switcher
+opens; a broken file keeps the last good config and logs the error):
 
-```toml
-preview = false        # thumbnail of the selected window (Screen Recording permission)
-max_rows = 12
-show_minimized = true
-show_hidden = true
+```yaml
+preview: false        # thumbnail of the selected window (Screen Recording permission)
+max_rows: 12
+show_minimized: true
+show_hidden: true
 
-[[ignore]]             # every field given must match
-bundle_id = "com.microsoft.teams"
-title = '^Microsoft Teams Notification$'   # regex; app = "Name" also works
+ignore:               # every field given in a rule must match
+  - bundle_id: com.apple.finder
+  - app: Karabiner-Elements
+  - bundle_id: com.google.Chrome
+    title: '^DevTools'          # regex on the window title
 ```
 
 ## Build / install

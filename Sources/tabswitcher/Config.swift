@@ -1,8 +1,9 @@
 import Foundation
+import Yams
 
 struct IgnoreRule {
-    var app: String?            // exact app name
-    var bundleID: String?       // exact bundle id
+    var app: String?                 // exact app name
+    var bundleID: String?            // exact bundle id
     var title: NSRegularExpression?  // regex on window title
 
     /// All fields that are set must match. A rule with no fields matches nothing.
@@ -27,7 +28,7 @@ struct Config {
 
     static let dir = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent(".config/tabswitcher")
-    static let path = dir.appendingPathComponent("config.toml")
+    static let path = dir.appendingPathComponent("config.yaml")
 
     func isIgnored(app: String, bundleID: String?, title: String) -> Bool {
         ignore.contains { $0.matches(app: app, bundleID: bundleID, title: title) }
@@ -35,6 +36,7 @@ struct Config {
 }
 
 /// Loads the config, re-reading it only when the file's mtime changes.
+/// A broken file keeps the last good config and logs the error.
 final class ConfigStore {
     private(set) var config = Config()
     private var mtime: Date?
@@ -57,164 +59,76 @@ final class ConfigStore {
             config = Config()
             return true
         }
-        config = parseConfig(text)
+        do {
+            config = try parseConfig(text)
+        } catch {
+            NSLog("tabswitcher: config.yaml: \(error) (keeping previous config)")
+        }
         return true
     }
 }
 
-// MARK: - Minimal TOML subset: top-level keys, [[ignore]] tables,
-// strings ("basic" and 'literal'), booleans, integers, # comments.
+// MARK: - YAML
 
-func parseConfig(_ text: String) -> Config {
+private struct RawConfig: Decodable {
+    var preview: Bool?
+    var max_rows: Int?
+    var show_minimized: Bool?
+    var show_hidden: Bool?
+    var ignore: [RawRule]?
+}
+
+private struct RawRule: Decodable {
+    var app: String?
+    var bundle_id: String?
+    var title: String?
+}
+
+func parseConfig(_ text: String) throws -> Config {
     var cfg = Config()
-    var current: IgnoreRule?
-    var lineNo = 0
-
-    func flush() {
-        if let r = current { cfg.ignore.append(r) }
-        current = nil
+    // An empty or all-comment file decodes as null; treat it as defaults.
+    guard let raw = try YAMLDecoder().decode(RawConfig?.self, from: text) else { return cfg }
+    if let v = raw.preview { cfg.preview = v }
+    if let v = raw.max_rows { cfg.maxRows = max(3, v) }
+    if let v = raw.show_minimized { cfg.showMinimized = v }
+    if let v = raw.show_hidden { cfg.showHidden = v }
+    for (i, r) in (raw.ignore ?? []).enumerated() {
+        var rule = IgnoreRule(app: r.app, bundleID: r.bundle_id)
+        if let t = r.title {
+            do { rule.title = try NSRegularExpression(pattern: t) }
+            catch { NSLog("tabswitcher: config.yaml: ignore[\(i)]: bad regex \(t), rule skipped"); continue }
+        }
+        cfg.ignore.append(rule)
     }
-
-    for raw in text.components(separatedBy: .newlines) {
-        lineNo += 1
-        let line = stripComment(raw).trimmingCharacters(in: .whitespaces)
-        if line.isEmpty { continue }
-        if line == "[[ignore]]" {
-            flush()
-            current = IgnoreRule()
-            continue
-        }
-        if line.hasPrefix("[") {
-            warn(lineNo, "unknown table \(line)")
-            flush()
-            continue
-        }
-        guard let eq = line.firstIndex(of: "=") else {
-            warn(lineNo, "expected key = value")
-            continue
-        }
-        let key = line[..<eq].trimmingCharacters(in: .whitespaces)
-        let valueText = line[line.index(after: eq)...].trimmingCharacters(in: .whitespaces)
-        guard let value = parseValue(valueText) else {
-            warn(lineNo, "bad value for \(key)")
-            continue
-        }
-
-        if current != nil {
-            switch (key, value) {
-            case ("app", .string(let s)): current!.app = s
-            case ("bundle_id", .string(let s)): current!.bundleID = s
-            case ("title", .string(let s)):
-                do { current!.title = try NSRegularExpression(pattern: s) }
-                catch { warn(lineNo, "bad regex \(s)") }
-            default: warn(lineNo, "unknown ignore key \(key)")
-            }
-        } else {
-            switch (key, value) {
-            case ("preview", .bool(let b)): cfg.preview = b
-            case ("max_rows", .int(let i)): cfg.maxRows = max(3, i)
-            case ("show_minimized", .bool(let b)): cfg.showMinimized = b
-            case ("show_hidden", .bool(let b)): cfg.showHidden = b
-            default: warn(lineNo, "unknown key \(key)")
-            }
-        }
-    }
-    flush()
     return cfg
-}
-
-private enum Value { case string(String), bool(Bool), int(Int) }
-
-private func parseValue(_ s: String) -> Value? {
-    if s == "true" { return .bool(true) }
-    if s == "false" { return .bool(false) }
-    if let i = Int(s) { return .int(i) }
-    if s.count >= 2, s.hasPrefix("'"), s.hasSuffix("'") {
-        return .string(String(s.dropFirst().dropLast()))
-    }
-    if s.count >= 2, s.hasPrefix("\""), s.hasSuffix("\"") {
-        var out = ""
-        var esc = false
-        for c in s.dropFirst().dropLast() {
-            if esc {
-                switch c {
-                case "n": out.append("\n")
-                case "t": out.append("\t")
-                default: out.append(c)
-                }
-                esc = false
-            } else if c == "\\" {
-                esc = true
-            } else {
-                out.append(c)
-            }
-        }
-        return .string(out)
-    }
-    return nil
-}
-
-/// Drops a trailing # comment that is not inside a string.
-private func stripComment(_ s: String) -> String {
-    var quote: Character?
-    var esc = false
-    for (i, c) in zip(s.indices, s) {
-        if let q = quote {
-            if esc { esc = false; continue }
-            if c == "\\" && q == "\"" { esc = true; continue }
-            if c == q { quote = nil }
-        } else if c == "\"" || c == "'" {
-            quote = c
-        } else if c == "#" {
-            return String(s[..<i])
-        }
-    }
-    return s
-}
-
-private func warn(_ line: Int, _ msg: String) {
-    FileHandle.standardError.write("config.toml:\(line): \(msg)\n".data(using: .utf8)!)
 }
 
 let defaultConfig = """
 # tabswitcher config. Re-read automatically the next time the switcher opens.
 
 # Show a live thumbnail of the selected window (needs Screen Recording permission).
-preview = false
+preview: false
 
 # Rows visible at once; the list scrolls past this.
-max_rows = 12
+max_rows: 12
 
-show_minimized = true
+show_minimized: true
 # Windows of hidden apps (cmd+h)
-show_hidden = true
+show_hidden: true
 
 # Ignore rules. Every field given in a rule must match:
-#   app       = exact app name
-#   bundle_id = exact bundle identifier
-#   title     = regex on the window title (use 'single quotes' to skip escaping)
+#   app:       exact app name
+#   bundle_id: exact bundle identifier  (osascript -e 'id of app "Name"')
+#   title:     regex on the window title (single quotes = no escaping)
 # Seeded from the Contexts exclude list.
-
-[[ignore]]
-bundle_id = "com.apple.finder"
-
-[[ignore]]
-bundle_id = "com.cocoatech.PathFinder"
-
-[[ignore]]
-bundle_id = "com.contextsformac.Contexts"
-
-[[ignore]]
-bundle_id = "com.microsoft.teams"
-title = '^Microsoft Teams Notification$'
-
-[[ignore]]
-bundle_id = "com.kapeli.dash-setapp"
-
-[[ignore]]
-bundle_id = "com.apphousekitchen.aldente-pro-setapp"
-
-[[ignore]]
-bundle_id = "com.dannystewart.volumehud"
+ignore:
+  - bundle_id: com.apple.finder
+  - bundle_id: com.cocoatech.PathFinder
+  - bundle_id: com.contextsformac.Contexts
+  - bundle_id: com.microsoft.teams
+    title: '^Microsoft Teams Notification$'
+  - bundle_id: com.kapeli.dash-setapp
+  - bundle_id: com.apphousekitchen.aldente-pro-setapp
+  - bundle_id: com.dannystewart.volumehud
 
 """
