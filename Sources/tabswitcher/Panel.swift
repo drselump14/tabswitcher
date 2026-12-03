@@ -24,7 +24,7 @@ final class SwitcherPanel {
     private var rows: [RowView] = []
     private var maxRows = 12
     private var showPreview = false
-    private var previewWidth: CGFloat = 900
+    private var previewWidth: CGFloat = 1100
     private var accent: NSColor = defaultAccent
     private var top = 0
     private var screen: NSScreen?
@@ -99,7 +99,7 @@ final class SwitcherPanel {
     func setPreview(_ image: NSImage?) {
         guard showPreview, window.isVisible, let image else { previewPanel.clear(); return }
         let sf = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
-        previewPanel.show(image, beside: window.frame, in: sf, maxWidth: previewWidth)
+        previewPanel.show(image, beside: window.frame, in: sf, size: previewWidth)
     }
 
     func update(items: [WinItem], selected: Int, searchMode: Bool, pinned: Bool, query: String) {
@@ -144,7 +144,7 @@ final class SwitcherPanel {
         window.setFrame(frame, display: true)
         tint.frame = container.bounds
         if !window.isVisible { window.orderFrontRegardless() }
-        if showPreview { previewPanel.reposition(beside: frame, in: sf, maxWidth: previewWidth) }
+        if showPreview { previewPanel.reposition(beside: frame, in: sf, size: previewWidth) }
     }
 }
 
@@ -233,23 +233,28 @@ private final class PreviewPanel {
         window.orderOut(nil)
     }
 
-    func show(_ img: NSImage, beside main: NSRect, in sf: NSRect, maxWidth: CGFloat) {
+    func show(_ img: NSImage, beside main: NSRect, in sf: NSRect, size: CGFloat) {
         image = img
         imageView.image = img
         window.alphaValue = opacity
-        reposition(beside: main, in: sf, maxWidth: maxWidth)
+        reposition(beside: main, in: sf, size: size)
         if !window.isVisible { window.orderFrontRegardless() }
     }
 
     /// Right of the list if it fits best, otherwise left; vertically centered on the list.
-    func reposition(beside main: NSRect, in sf: NSRect, maxWidth: CGFloat) {
+    /// Every window gets the same area as a 16:10 window `size` wide, so wide-short
+    /// and squarish windows look equally big; then it is shrunk to fit the screen.
+    func reposition(beside main: NSRect, in sf: NSRect, size: CGFloat) {
         guard let img = image, img.size.width > 0, img.size.height > 0 else { return }
+        let area = size * size * 10 / 16
+        let fit = (area / (img.size.width * img.size.height)).squareRoot()
+        let wantW = img.size.width * fit
         let rightSpace = sf.maxX - main.maxX - gap - margin
         let leftSpace = main.minX - sf.minX - gap - margin
-        let onRight = rightSpace >= min(maxWidth, leftSpace)
-        let boxW = max(120, min(maxWidth, onRight ? rightSpace : leftSpace))
+        let onRight = rightSpace >= min(wantW, leftSpace)
+        let boxW = max(120, onRight ? rightSpace : leftSpace)
         let boxH = sf.height - margin * 2
-        let scale = min(boxW / img.size.width, boxH / img.size.height)
+        let scale = min(fit, boxW / img.size.width, boxH / img.size.height)
         let w = (img.size.width * scale).rounded(), h = (img.size.height * scale).rounded()
         let x = onRight ? main.maxX + gap : main.minX - gap - w
         var y = main.midY - h / 2

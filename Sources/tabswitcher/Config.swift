@@ -24,7 +24,7 @@ struct Config {
     var maxRows = 12
     var showMinimized = false
     var showHidden = true
-    var previewWidth = 900
+    var previewWidth = 1100
     var previewOpacity = 1.0
     var listOpacity = 0.85
     var accentColor: NSColor?       // nil = graphite #4A4A50
@@ -159,8 +159,9 @@ let defaultConfig = """
 
 # Show a live thumbnail of the selected window (needs Screen Recording permission).
 preview: false
-# Max preview width in points; height follows the window's shape, limited by the screen.
-preview_width: 900
+# Preview size in points: every window gets the area of a 16:10 window this wide
+# (wide windows come out wider, square ones narrower); limited by the screen.
+preview_width: 1100
 # Transparency, 0.1 (faint) to 1.0 (solid). list_opacity only affects the
 # background; text stays crisp.
 list_opacity: 0.85

@@ -64,7 +64,8 @@ final class PreviewProvider {
             guard let win = content?.windows.first(where: { $0.windowID == id }) else { done(nil); return }
             let filter = SCContentFilter(desktopIndependentWindow: win)
             let cfg = SCStreamConfiguration()
-            let scale = min(1, 1200 / max(win.frame.width, win.frame.height, 1))
+            // Up to 2400pt at 2x so a large preview stays sharp.
+            let scale = min(1, 2400 / max(win.frame.width, win.frame.height, 1))
             cfg.width = max(1, Int(win.frame.width * scale * 2))
             cfg.height = max(1, Int(win.frame.height * scale * 2))
             cfg.showsCursor = false
