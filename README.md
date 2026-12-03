@@ -35,7 +35,7 @@ preview_width: 900    # max width (points); own panel beside the list, height fo
 list_opacity: 0.85    # 0.1 faint .. 1.0 solid
 preview_opacity: 1.0
 max_rows: 12
-show_minimized: true
+show_minimized: false
 show_hidden: true
 
 ignore:               # every field given in a rule must match

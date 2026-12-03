@@ -22,7 +22,7 @@ struct IgnoreRule {
 struct Config {
     var preview = false
     var maxRows = 12
-    var showMinimized = true
+    var showMinimized = false
     var showHidden = true
     var previewWidth = 900
     var previewOpacity = 1.0
@@ -156,7 +156,7 @@ preview_opacity: 1.0
 # Rows visible at once; the list scrolls past this.
 max_rows: 12
 
-show_minimized: true
+show_minimized: false
 # Windows of hidden apps (cmd+h)
 show_hidden: true
 
