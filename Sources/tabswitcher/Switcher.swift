@@ -17,6 +17,7 @@ final class Switcher {
     private var selected = 0
     /// Starts from config `preview`; cmd+v flips it until the config file changes.
     private var previewOn = false
+    private var seenConfigVersion = -1
 
     init(store: WindowStore, configStore: ConfigStore) {
         self.store = store
@@ -31,7 +32,11 @@ final class Switcher {
     // MARK: Actions
 
     func open(reverse: Bool = false) {
-        if configStore.reloadIfChanged() { previewOn = configStore.config.preview }
+        configStore.reloadIfChanged()
+        if configStore.version != seenConfigVersion {
+            seenConfigVersion = configStore.version
+            previewOn = configStore.config.preview
+        }
         let cfg = configStore.config
         all = store.ordered(cfg)
         active = true

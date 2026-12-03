@@ -27,6 +27,7 @@ struct Config {
     var previewWidth = 900
     var previewOpacity = 1.0
     var listOpacity = 0.85
+    var keys = Keymap()
     var ignore: [IgnoreRule] = []
 
     static let dir = FileManager.default.homeDirectoryForCurrentUser
@@ -42,6 +43,8 @@ struct Config {
 /// A broken file keeps the last good config and logs the error.
 final class ConfigStore {
     private(set) var config = Config()
+    /// Bumped on every reload, so several readers can each notice a change.
+    private(set) var version = 0
     private var mtime: Date?
 
     init() {
@@ -58,6 +61,7 @@ final class ConfigStore {
         let m = attrs?[.modificationDate] as? Date
         if m == mtime { return false }
         mtime = m
+        version += 1
         guard let text = try? String(contentsOf: Config.path, encoding: .utf8) else {
             config = Config()
             return true
@@ -81,7 +85,18 @@ private struct RawConfig: Decodable {
     var preview_width: Int?
     var preview_opacity: Double?
     var list_opacity: Double?
+    var keys: [String: OneOrMany]?
     var ignore: [RawRule]?
+}
+
+/// `next: cmd+n` or `next: [cmd+n, down]`.
+private enum OneOrMany: Decodable {
+    case one(String), many([String])
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if let s = try? c.decode(String.self) { self = .one(s) } else { self = .many(try c.decode([String].self)) }
+    }
+    var list: [String] { switch self { case .one(let s): return [s]; case .many(let a): return a } }
 }
 
 private struct RawRule: Decodable {
@@ -101,6 +116,21 @@ func parseConfig(_ text: String) throws -> Config {
     if let v = raw.preview_width { cfg.previewWidth = max(200, v) }
     if let v = raw.preview_opacity { cfg.previewOpacity = min(1, max(0.1, v)) }
     if let v = raw.list_opacity { cfg.listOpacity = min(1, max(0.1, v)) }
+    for (name, value) in raw.keys ?? [:] {
+        var specs: [KeySpec] = []
+        for text in value.list {
+            if let k = KeySpec(text) { specs.append(k) }
+            else { NSLog("tabswitcher: config.yaml: keys.\(name): unknown key \"\(text)\"") }
+        }
+        if name == "activate" {
+            if let first = specs.first, !first.mods.subtracting(.shift).isEmpty { cfg.keys.activate = first }
+            else { NSLog("tabswitcher: config.yaml: keys.activate needs a modifier, e.g. cmd+tab") }
+        } else if let action = KeyAction(rawValue: name) {
+            cfg.keys.bindings[action] = specs   // replaces that action's defaults; [] disables it
+        } else {
+            NSLog("tabswitcher: config.yaml: keys: unknown action \(name)")
+        }
+    }
     for (i, r) in (raw.ignore ?? []).enumerated() {
         var rule = IgnoreRule(app: r.app, bundleID: r.bundle_id)
         if let t = r.title {
@@ -129,6 +159,25 @@ max_rows: 12
 show_minimized: true
 # Windows of hidden apps (cmd+h)
 show_hidden: true
+
+# Key bindings. Each action replaces its defaults; give one key or a list.
+# Format: [cmd+][ctrl+][alt+][shift+]key  (keys: a-z 0-9 , . / ; ' [ ] - = `
+# tab space return enter escape backspace up down left right f1-f12 ...).
+# While the list is open the activate modifier (cmd) is optional, so
+# "cmd+n" also works as plain n when pinned. In search mode letter keys
+# need their modifier, so typing still filters. Uncomment to change:
+# keys:
+#   activate: cmd+tab            # +shift opens from the bottom
+#   next: [cmd+tab, cmd+n, cmd+j, down, ctrl+n, ctrl+j]
+#   prev: [cmd+shift+tab, cmd+k, "cmd+`", up, ctrl+p, ctrl+k]
+#   pin: cmd+p
+#   search: cmd+s
+#   preview: cmd+v
+#   close_window: cmd+w
+#   quit_app: cmd+q
+#   open_config: "cmd+,"
+#   switch: [return, enter]
+#   cancel: escape
 
 # Ignore rules. Every field given in a rule must match:
 #   app:       exact app name

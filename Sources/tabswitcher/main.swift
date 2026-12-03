@@ -77,6 +77,12 @@ if CommandLine.arguments.contains("--list") {
     RunLoop.main.run()
 }
 
+// `tabswitcher --keys`: print the effective key bindings, then exit.
+if CommandLine.arguments.contains("--keys") {
+    print(ConfigStore().config.keys.describe())
+    exit(0)
+}
+
 // Single instance.
 let me = ProcessInfo.processInfo.processIdentifier
 if let bid = Bundle.main.bundleIdentifier,

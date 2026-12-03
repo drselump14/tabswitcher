@@ -1,33 +1,14 @@
 import AppKit
 import CoreGraphics
 
-private enum Key {
-    static let tab: Int64 = 48
-    static let grave: Int64 = 50
-    static let n: Int64 = 45
-    static let p: Int64 = 35
-    static let j: Int64 = 38
-    static let k: Int64 = 40
-    static let s: Int64 = 1
-    static let v: Int64 = 9
-    static let w: Int64 = 13
-    static let q: Int64 = 12
-    static let comma: Int64 = 43
-    static let esc: Int64 = 53
-    static let ret: Int64 = 36
-    static let enter: Int64 = 76
-    static let backspace: Int64 = 51
-    static let up: Int64 = 126
-    static let down: Int64 = 125
-}
+private let backspaceCode: Int64 = 51
 
 /// Global keyboard hook. While the switcher is open it swallows every key.
+/// Which key does what comes from `keys:` in config.yaml (see Keymap).
 ///
-/// Hold mode (cmd held):  tab / cmd+n / down = next, shift+tab / cmd+p / ` / up = previous,
-///                        cmd+s = search, cmd+v = toggle preview, cmd+w = close window,
-///                        cmd+q = quit app, cmd+, = open config, cmd+p = pin, esc = cancel
-/// Pinned:                same keys as hold mode, cmd not needed; releasing cmd does nothing., return or releasing cmd = switch.
-/// Search mode:           type to filter, cmd/ctrl+n|p or arrows to move, cmd+v = preview, return = switch, esc = cancel.
+/// List mode:   hold the activate modifier (cmd); releasing it switches.
+/// Pinned:      same bindings, modifier optional; releasing it does nothing.
+/// Search mode: type to filter; bound non-letter keys and modified keys act.
 final class KeyTap {
     private let switcher: Switcher
     private var tap: CFMachPort?
@@ -59,7 +40,8 @@ final class KeyTap {
             return Unmanaged.passUnretained(event)
 
         case .flagsChanged:
-            if switcher.active && !switcher.searchMode && !switcher.pinned && !event.flags.contains(.maskCommand) {
+            if switcher.active && !switcher.searchMode && !switcher.pinned
+                && !Mods(event.flags).isSuperset(of: keymap.holdMods) {
                 switcher.commit()
             }
             return Unmanaged.passUnretained(event)
@@ -71,64 +53,56 @@ final class KeyTap {
 
         case .keyDown:
             let code = event.getIntegerValueField(.keyboardEventKeycode)
-            let f = event.flags
-            let cmd = f.contains(.maskCommand), shift = f.contains(.maskShift)
-            let ctrl = f.contains(.maskControl), alt = f.contains(.maskAlternate)
+            let mods = Mods(event.flags)
 
             if !switcher.active {
-                guard cmd && code == Key.tab && !ctrl && !alt else { return Unmanaged.passUnretained(event) }
+                guard !mods.isDisjoint(with: [.cmd, .ctrl, .alt]) else { return Unmanaged.passUnretained(event) }
+                switcher.configStore.reloadIfChanged()  // a stat(); picks up a new activate key
+                let act = keymap.activate
+                guard code == act.code else { return Unmanaged.passUnretained(event) }
+                let reverse: Bool
+                if mods == act.mods { reverse = false }
+                else if !act.mods.contains(.shift) && mods == act.mods.union(.shift) { reverse = true }
+                else { return Unmanaged.passUnretained(event) }
                 swallowed.insert(code)
-                switcher.open(reverse: shift)
+                switcher.open(reverse: reverse)
                 return nil
             }
 
             swallowed.insert(code)
-            let action: (() -> Void)?
-            if !switcher.searchMode {
-                switch code {
-                case Key.tab: action = { [s = switcher] in s.move(shift ? -1 : 1) }
-                case Key.n, Key.j, Key.down: action = { [s = switcher] in s.move(1) }
-                case Key.k, Key.up, Key.grave: action = { [s = switcher] in s.move(-1) }
-                case Key.p: action = { [s = switcher] in s.togglePin() }
-                case Key.s: action = { [s = switcher] in s.enterSearch() }
-                case Key.v: action = { [s = switcher] in s.togglePreview() }
-                case Key.w: action = { [s = switcher] in s.closeSelected() }
-                case Key.q: action = { [s = switcher] in s.quitSelectedApp() }
-                case Key.comma: action = { [s = switcher] in s.openConfig() }
-                case Key.esc: action = { [s = switcher] in s.cancel() }
-                case Key.ret, Key.enter: action = { [s = switcher] in s.commit() }
-                default: action = nil
-                }
-            } else {
-                switch code {
-                case Key.esc: action = { [s = switcher] in s.cancel() }
-                case Key.ret, Key.enter: action = { [s = switcher] in s.commit() }
-                case Key.down: action = { [s = switcher] in s.move(1) }
-                case Key.up: action = { [s = switcher] in s.move(-1) }
-                case Key.tab: action = { [s = switcher] in s.move(shift ? -1 : 1) }
-                case Key.n where cmd || ctrl: action = { [s = switcher] in s.move(1) }
-                case Key.p where cmd || ctrl: action = { [s = switcher] in s.move(-1) }
-                case Key.j where cmd || ctrl: action = { [s = switcher] in s.move(1) }
-                case Key.k where cmd || ctrl: action = { [s = switcher] in s.move(-1) }
-                case Key.comma where cmd: action = { [s = switcher] in s.openConfig() }
-                case Key.v where cmd: action = { [s = switcher] in s.togglePreview() }
-                case Key.w where cmd: action = { [s = switcher] in s.closeSelected() }
-                case Key.q where cmd: action = { [s = switcher] in s.quitSelectedApp() }
-                case Key.backspace: action = { [s = switcher] in s.backspace(word: alt || ctrl) }
-                default:
-                    if cmd || ctrl {
-                        action = nil
-                    } else {
-                        let text = chars(event)
-                        action = text.isEmpty ? nil : { [s = switcher] in s.type(text) }
-                    }
-                }
+            let search = switcher.searchMode
+            if search && code == backspaceCode {
+                switcher.backspace(word: mods.contains(.alt) || mods.contains(.ctrl))
+                return nil
             }
-            action?()
+            if let action = keymap.action(code: code, mods: mods, search: search) {
+                perform(action)
+            } else if search && mods.isDisjoint(with: [.cmd, .ctrl]) {
+                let text = chars(event)
+                if !text.isEmpty { switcher.type(text) }
+            }
             return nil
 
         default:
             return Unmanaged.passUnretained(event)
+        }
+    }
+
+    private var keymap: Keymap { switcher.configStore.config.keys }
+
+    private func perform(_ action: KeyAction) {
+        let s = switcher
+        switch action {
+        case .next: s.move(1)
+        case .prev: s.move(-1)
+        case .pin: s.togglePin()
+        case .search: s.enterSearch()
+        case .preview: s.togglePreview()
+        case .closeWindow: s.closeSelected()
+        case .quitApp: s.quitSelectedApp()
+        case .openConfig: s.openConfig()
+        case .switchTo: s.commit()
+        case .cancel: s.cancel()
         }
     }
 

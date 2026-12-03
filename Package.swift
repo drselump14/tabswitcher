@@ -16,7 +16,12 @@ let package = Package(
                 .unsafeFlags(["-F/System/Library/PrivateFrameworks", "-framework", "SkyLight"]),
                 .linkedFramework("ScreenCaptureKit"),
             ]
-        )
+        ),
+        .testTarget(
+            name: "tabswitcherTests",
+            dependencies: ["tabswitcher"],
+            path: "Tests/tabswitcherTests"
+        ),
     ],
     swiftLanguageVersions: [.v5]
 )

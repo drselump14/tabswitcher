@@ -45,6 +45,30 @@ ignore:               # every field given in a rule must match
     title: '^DevTools'          # regex on the window title
 ```
 
+### Key bindings
+
+Override any action under `keys:`; a list replaces that action's defaults, `[]`
+disables it. `tabswitcher --keys` prints the effective bindings.
+
+```yaml
+keys:
+  activate: cmd+tab            # +shift opens from the bottom; releasing cmd switches
+  next: [cmd+tab, cmd+n, cmd+j, down, ctrl+n, ctrl+j]
+  prev: [cmd+shift+tab, cmd+k, "cmd+`", up, ctrl+p, ctrl+k]
+  pin: cmd+p
+  search: cmd+s
+  preview: cmd+v
+  close_window: cmd+w
+  quit_app: cmd+q
+  open_config: "cmd+,"
+  switch: [return, enter]
+  cancel: escape
+```
+
+While the list is open the activate modifier is optional, so `cmd+n` also works
+as `n` when pinned. In search mode letter keys need their modifier, so plain
+typing still filters.
+
 ## Build / install
 
 ```sh
