@@ -32,7 +32,9 @@ opens; a broken file keeps the last good config and logs the error):
 ```yaml
 preview: false        # thumbnail of the selected window (Screen Recording permission)
 preview_width: 900    # max width (points); own panel beside the list, height follows the window shape
-list_opacity: 0.85    # 0.1 faint .. 1.0 solid
+list_opacity: 0.85    # background tint only; text stays crisp
+accent_color: "#4C8DFF"     # optional; selected row + search matches (default: system accent)
+background_color: "#242633" # optional; tint over the blur
 preview_opacity: 1.0
 max_rows: 12
 show_minimized: false
@@ -75,6 +77,7 @@ typing still filters.
 make install                # builds, signs, copies to ~/Applications, launches
 make app SIGN_ID=-          # ad-hoc signing if you have no identity
 .build/release/tabswitcher --list   # print the window list and exit (debug)
+.build/release/tabswitcher --demo [query|pin]   # show the panel for 3s (styling)
 TABSWITCHER_DEBUG=1 ...     # log slow per-app scans
 ```
 

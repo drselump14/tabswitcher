@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Yams
 
 struct IgnoreRule {
@@ -27,6 +27,8 @@ struct Config {
     var previewWidth = 900
     var previewOpacity = 1.0
     var listOpacity = 0.85
+    var accentColor: NSColor?       // nil = system accent
+    var backgroundColor: NSColor?   // nil = default slate tint
     var keys = Keymap()
     var ignore: [IgnoreRule] = []
 
@@ -85,6 +87,8 @@ private struct RawConfig: Decodable {
     var preview_width: Int?
     var preview_opacity: Double?
     var list_opacity: Double?
+    var accent_color: String?
+    var background_color: String?
     var keys: [String: OneOrMany]?
     var ignore: [RawRule]?
 }
@@ -116,6 +120,14 @@ func parseConfig(_ text: String) throws -> Config {
     if let v = raw.preview_width { cfg.previewWidth = max(200, v) }
     if let v = raw.preview_opacity { cfg.previewOpacity = min(1, max(0.1, v)) }
     if let v = raw.list_opacity { cfg.listOpacity = min(1, max(0.1, v)) }
+    if let v = raw.accent_color {
+        cfg.accentColor = NSColor(hex: v)
+        if cfg.accentColor == nil { NSLog("tabswitcher: config.yaml: accent_color: bad hex \(v)") }
+    }
+    if let v = raw.background_color {
+        cfg.backgroundColor = NSColor(hex: v)
+        if cfg.backgroundColor == nil { NSLog("tabswitcher: config.yaml: background_color: bad hex \(v)") }
+    }
     for (name, value) in raw.keys ?? [:] {
         var specs: [KeySpec] = []
         for text in value.list {
@@ -149,8 +161,13 @@ let defaultConfig = """
 preview: false
 # Max preview width in points; height follows the window's shape, limited by the screen.
 preview_width: 900
-# Transparency, 0.1 (faint) to 1.0 (solid).
+# Transparency, 0.1 (faint) to 1.0 (solid). list_opacity only affects the
+# background tint; text stays crisp.
 list_opacity: 0.85
+# Colors as "#RRGGBB". accent = selected row / matches (default: system accent),
+# background = tint over the blur (default: slate #242633).
+# accent_color: "#4C8DFF"
+# background_color: "#242633"
 preview_opacity: 1.0
 
 # Rows visible at once; the list scrolls past this.
@@ -195,3 +212,14 @@ ignore:
   - bundle_id: com.dannystewart.volumehud
 
 """
+
+extension NSColor {
+    /// "#RRGGBB" or "RRGGBB".
+    convenience init?(hex: String) {
+        var h = hex.trimmingCharacters(in: .whitespaces)
+        if h.hasPrefix("#") { h.removeFirst() }
+        guard h.count == 6, let v = UInt32(h, radix: 16) else { return nil }
+        self.init(srgbRed: CGFloat((v >> 16) & 0xff) / 255, green: CGFloat((v >> 8) & 0xff) / 255,
+                  blue: CGFloat(v & 0xff) / 255, alpha: 1)
+    }
+}

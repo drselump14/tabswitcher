@@ -83,6 +83,27 @@ if CommandLine.arguments.contains("--keys") {
     exit(0)
 }
 
+// `tabswitcher --demo [query]`: show the panel (no key hook) for a few seconds
+// and print its window number, for screenshots while styling.
+if let i = CommandLine.arguments.firstIndex(of: "--demo") {
+    let query = CommandLine.arguments.count > i + 1 ? CommandLine.arguments[i + 1] : nil
+    let app = NSApplication.shared
+    app.setActivationPolicy(.accessory)
+    let cs = ConfigStore()
+    let store = WindowStore()
+    let sw = Switcher(store: store, configStore: cs)
+    store.refresh {
+        sw.open()
+        if let q = query {
+            if q == "pin" { sw.togglePin() } else { sw.enterSearch(); sw.type(q) }
+        }
+        print(sw.panel.windowNumber)
+        fflush(stdout)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { exit(0) }
+    }
+    app.run()
+}
+
 // Single instance.
 let me = ProcessInfo.processInfo.processIdentifier
 if let bid = Bundle.main.bundleIdentifier,
