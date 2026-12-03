@@ -17,7 +17,6 @@ final class SwitcherPanel {
 
     private let window: NSPanel
     private let container = NSView()
-    private let effect = NSVisualEffectView()
     private let tint = NSView()
     private let header = HeaderView()
     private let empty = NSTextField(labelWithString: "No windows")
@@ -48,12 +47,6 @@ final class SwitcherPanel {
         container.layer?.masksToBounds = true
         window.contentView = container
 
-        effect.material = .popover
-        effect.blendingMode = .behindWindow
-        effect.state = .active
-        effect.autoresizingMask = [.width, .height]
-        container.addSubview(effect)
-
         tint.wantsLayer = true
         tint.autoresizingMask = [.width, .height]
         container.addSubview(tint)
@@ -68,7 +61,8 @@ final class SwitcherPanel {
 
     func present(maxRows: Int, preview: Bool, previewWidth: Int, previewOpacity: Double,
                  listOpacity: Double, accent: NSColor?, background: NSColor?) {
-        // Opacity only thins the tint; text and icons stay fully crisp.
+        // Flat color, no blur: opacity shows the desktop through the background
+        // only; text and icons stay fully crisp.
         tint.layer?.backgroundColor = (background ?? defaultBackground).withAlphaComponent(listOpacity).cgColor
         self.accent = accent ?? defaultAccent
         self.maxRows = maxRows
@@ -148,7 +142,6 @@ final class SwitcherPanel {
         let frame = NSRect(x: (sf.midX - width / 2).rounded(), y: (sf.midY - height / 2).rounded(),
                            width: width, height: height)
         window.setFrame(frame, display: true)
-        effect.frame = container.bounds
         tint.frame = container.bounds
         if !window.isVisible { window.orderFrontRegardless() }
         if showPreview { previewPanel.reposition(beside: frame, in: sf, maxWidth: previewWidth) }
