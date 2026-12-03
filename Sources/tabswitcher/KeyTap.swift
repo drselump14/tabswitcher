@@ -25,7 +25,8 @@ private enum Key {
 ///
 /// Hold mode (cmd held):  tab / cmd+n / down = next, shift+tab / cmd+p / ` / up = previous,
 ///                        cmd+s = search, cmd+v = toggle preview, cmd+w = close window,
-///                        cmd+q = quit app, cmd+, = open config, esc = cancel, return or releasing cmd = switch.
+///                        cmd+q = quit app, cmd+, = open config, cmd+p = pin, esc = cancel
+/// Pinned:                same keys as hold mode, cmd not needed; releasing cmd does nothing., return or releasing cmd = switch.
 /// Search mode:           type to filter, cmd/ctrl+n|p or arrows to move, cmd+v = preview, return = switch, esc = cancel.
 final class KeyTap {
     private let switcher: Switcher
@@ -58,7 +59,7 @@ final class KeyTap {
             return Unmanaged.passUnretained(event)
 
         case .flagsChanged:
-            if switcher.active && !switcher.searchMode && !event.flags.contains(.maskCommand) {
+            if switcher.active && !switcher.searchMode && !switcher.pinned && !event.flags.contains(.maskCommand) {
                 switcher.commit()
             }
             return Unmanaged.passUnretained(event)
@@ -87,7 +88,8 @@ final class KeyTap {
                 switch code {
                 case Key.tab: action = { [s = switcher] in s.move(shift ? -1 : 1) }
                 case Key.n, Key.j, Key.down: action = { [s = switcher] in s.move(1) }
-                case Key.p, Key.k, Key.up, Key.grave: action = { [s = switcher] in s.move(-1) }
+                case Key.k, Key.up, Key.grave: action = { [s = switcher] in s.move(-1) }
+                case Key.p: action = { [s = switcher] in s.togglePin() }
                 case Key.s: action = { [s = switcher] in s.enterSearch() }
                 case Key.v: action = { [s = switcher] in s.togglePreview() }
                 case Key.w: action = { [s = switcher] in s.closeSelected() }

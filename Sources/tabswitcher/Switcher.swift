@@ -9,6 +9,8 @@ final class Switcher {
 
     private(set) var active = false
     private(set) var searchMode = false
+    /// cmd+p: stay open after cmd is released; keys then work without cmd.
+    private(set) var pinned = false
     private var query = ""
     private var all: [WinItem] = []
     private var filtered: [WinItem] = []
@@ -34,6 +36,7 @@ final class Switcher {
         all = store.ordered(cfg)
         active = true
         searchMode = false
+        pinned = false
         query = ""
         filtered = all
         selected = filtered.count > 1 ? (reverse ? filtered.count - 1 : 1) : 0
@@ -87,6 +90,12 @@ final class Switcher {
         NSWorkspace.shared.open(Config.path)
     }
 
+    func togglePin() {
+        guard active, !searchMode else { return }
+        pinned.toggle()
+        render()
+    }
+
     func togglePreview() {
         guard active else { return }
         previewOn.toggle()
@@ -134,6 +143,7 @@ final class Switcher {
     private func close() {
         active = false
         searchMode = false
+        pinned = false
         panel.dismiss()
         preview.end()
     }
@@ -164,7 +174,7 @@ final class Switcher {
     }
 
     private func render() {
-        panel.update(items: filtered, selected: selected, searchMode: searchMode, query: query)
+        panel.update(items: filtered, selected: selected, searchMode: searchMode, pinned: pinned, query: query)
         if previewOn {
             let item = filtered.indices.contains(selected) ? filtered[selected] : nil
             preview.request(item?.id) { [weak self] image in

@@ -90,22 +90,24 @@ final class SwitcherPanel {
         previewPanel.show(image, beside: window.frame, in: sf, maxWidth: previewWidth)
     }
 
-    func update(items: [WinItem], selected: Int, searchMode: Bool, query: String) {
+    func update(items: [WinItem], selected: Int, searchMode: Bool, pinned: Bool, query: String) {
+        let showHeader = searchMode || pinned
         let visible = min(items.count, maxRows)
         if selected < top { top = selected }
         if selected >= top + visible { top = selected - visible + 1 }
         top = max(0, min(top, items.count - visible))
 
-        let hdr = searchMode ? headerH : 0
+        let hdr = showHeader ? headerH : 0
         let listH = CGFloat(max(visible, 1)) * rowH
         let width = listW + pad * 2
         let height = hdr + listH + pad * 2
 
         // Layout top-down (AppKit y is bottom-up).
         var y = height - pad
-        header.isHidden = !searchMode
-        if searchMode {
-            header.stringValue = "🔍 " + query + "▏"
+        header.isHidden = !showHeader
+        if showHeader {
+            header.stringValue = searchMode ? "🔍 " + query + "▏"
+                : "📌 Pinned · j/k move · return switch · esc cancel"
             header.frame = NSRect(x: pad + 10, y: y - headerH + 6, width: listW - 20, height: 22)
             y -= headerH
         }

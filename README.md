@@ -8,7 +8,8 @@ Vertical, keyboard-driven window switcher for macOS (a Contexts-style clone).
 |---|---|---|
 | — | `cmd+tab` (`cmd+shift+tab`) | open, select previous window (last window) |
 | hold `cmd` | `tab` / `n` / `j` / `↓` | next |
-| hold `cmd` | `shift+tab` / `p` / `k` / `↑` / `` ` `` | previous |
+| hold `cmd` | `shift+tab` / `k` / `↑` / `` ` `` | previous |
+| hold `cmd` | `p` | pin: stays open after releasing `cmd`; same keys work without `cmd` (`p` again unpins) |
 | hold `cmd` / search | `cmd+,` | open config.yaml |
 | hold `cmd` | `s` | search mode |
 | hold `cmd` / search | `cmd+v` | toggle preview (until `preview:` in the config changes) |
