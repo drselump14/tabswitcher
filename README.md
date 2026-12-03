@@ -32,9 +32,9 @@ opens; a broken file keeps the last good config and logs the error):
 ```yaml
 preview: false        # thumbnail of the selected window (Screen Recording permission)
 preview_width: 900    # max width (points); own panel beside the list, height follows the window shape
-list_opacity: 0.85    # background tint only; text stays crisp
-accent_color: "#4C8DFF"     # optional; selected row + search matches (default: system accent)
-background_color: "#242633" # optional; tint over the blur
+list_opacity: 0.85    # background only; text stays crisp
+accent_color: "#4A4A50"     # selected row (default graphite)
+background_color: "#2B2B2E" # panel (default graphite)
 preview_opacity: 1.0
 max_rows: 12
 show_minimized: false

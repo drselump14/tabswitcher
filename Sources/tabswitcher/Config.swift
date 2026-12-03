@@ -27,8 +27,8 @@ struct Config {
     var previewWidth = 900
     var previewOpacity = 1.0
     var listOpacity = 0.85
-    var accentColor: NSColor?       // nil = system accent
-    var backgroundColor: NSColor?   // nil = default slate tint
+    var accentColor: NSColor?       // nil = graphite #4A4A50
+    var backgroundColor: NSColor?   // nil = graphite #2B2B2E
     var keys = Keymap()
     var ignore: [IgnoreRule] = []
 
@@ -162,12 +162,12 @@ preview: false
 # Max preview width in points; height follows the window's shape, limited by the screen.
 preview_width: 900
 # Transparency, 0.1 (faint) to 1.0 (solid). list_opacity only affects the
-# background tint; text stays crisp.
+# background; text stays crisp.
 list_opacity: 0.85
-# Colors as "#RRGGBB". accent = selected row / matches (default: system accent),
-# background = tint over the blur (default: slate #242633).
-# accent_color: "#4C8DFF"
-# background_color: "#242633"
+# Colors as "#RRGGBB" (flat graphite by default).
+# accent_color = selected row, background_color = panel.
+# accent_color: "#4A4A50"
+# background_color: "#2B2B2E"
 preview_opacity: 1.0
 
 # Rows visible at once; the list scrolls past this.
