@@ -169,8 +169,8 @@ show_hidden: true
 # keys:
 #   activate: cmd+tab            # +shift opens from the bottom
 #   next: [cmd+tab, cmd+n, cmd+j, down, ctrl+n, ctrl+j]
-#   prev: [cmd+shift+tab, cmd+k, "cmd+`", up, ctrl+p, ctrl+k]
-#   pin: cmd+p
+#   prev: [cmd+shift+tab, cmd+p, cmd+k, "cmd+`", up, ctrl+p, ctrl+k]
+#   pin: cmd+i
 #   search: cmd+s
 #   preview: cmd+v
 #   close_window: cmd+w

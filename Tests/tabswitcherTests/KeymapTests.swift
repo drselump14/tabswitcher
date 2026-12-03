@@ -15,7 +15,9 @@ final class KeymapTests: XCTestCase {
         XCTAssertEqual(act("cmd+tab"), .next)
         XCTAssertEqual(act("cmd+shift+tab"), .prev)
         XCTAssertEqual(act("cmd+k"), .prev)
-        XCTAssertEqual(act("cmd+p"), .pin)
+        XCTAssertEqual(act("cmd+i"), .pin)
+        XCTAssertEqual(act("cmd+p"), .prev)
+        XCTAssertEqual(act("p"), .prev)
         XCTAssertEqual(act("cmd+,"), .openConfig)
         XCTAssertEqual(act("escape"), .cancel)
         XCTAssertEqual(act("cmd+return"), .switchTo)
@@ -27,6 +29,8 @@ final class KeymapTests: XCTestCase {
         XCTAssertNil(act("s", search: true))
         XCTAssertEqual(act("cmd+n", search: true), .next)
         XCTAssertEqual(act("ctrl+k", search: true), .prev)
+        XCTAssertEqual(act("cmd+p", search: true), .prev)
+        XCTAssertNil(act("p", search: true))
         XCTAssertEqual(act("tab", search: true), .next)
         XCTAssertEqual(act("shift+tab", search: true), .prev)
         XCTAssertEqual(act("down", search: true), .next)
@@ -45,7 +49,7 @@ final class KeymapTests: XCTestCase {
         XCTAssertEqual(cfg.keys.activate, k("alt+tab"))
         XCTAssertEqual(cfg.keys.holdMods, .alt)
         XCTAssertEqual(cfg.keys.action(code: k("l").code, mods: .alt, search: false), .next)
-        XCTAssertNil(cfg.keys.action(code: k("p").code, mods: .alt, search: false))   // pin disabled
+        XCTAssertNil(cfg.keys.action(code: k("i").code, mods: .alt, search: false))   // pin disabled
         XCTAssertEqual(cfg.keys.bindings[.prev], Keymap.defaultBindings[.prev])     // untouched default
     }
 

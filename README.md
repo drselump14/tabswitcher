@@ -8,8 +8,8 @@ Vertical, keyboard-driven window switcher for macOS (a Contexts-style clone).
 |---|---|---|
 | — | `cmd+tab` (`cmd+shift+tab`) | open, select previous window (last window) |
 | hold `cmd` | `tab` / `n` / `j` / `↓` | next |
-| hold `cmd` | `shift+tab` / `k` / `↑` / `` ` `` | previous |
-| hold `cmd` | `p` | pin: stays open after releasing `cmd`; same keys work without `cmd` (`p` again unpins) |
+| hold `cmd` | `shift+tab` / `p` / `k` / `↑` / `` ` `` | previous |
+| hold `cmd` | `i` | pin: stays open after releasing `cmd`; same keys work without `cmd` (`i` again unpins) |
 | hold `cmd` / search | `cmd+,` | open config.yaml |
 | hold `cmd` | `s` | search mode |
 | hold `cmd` / search | `cmd+v` | toggle preview (until `preview:` in the config changes) |
@@ -54,8 +54,8 @@ disables it. `tabswitcher --keys` prints the effective bindings.
 keys:
   activate: cmd+tab            # +shift opens from the bottom; releasing cmd switches
   next: [cmd+tab, cmd+n, cmd+j, down, ctrl+n, ctrl+j]
-  prev: [cmd+shift+tab, cmd+k, "cmd+`", up, ctrl+p, ctrl+k]
-  pin: cmd+p
+  prev: [cmd+shift+tab, cmd+p, cmd+k, "cmd+`", up, ctrl+p, ctrl+k]
+  pin: cmd+i
   search: cmd+s
   preview: cmd+v
   close_window: cmd+w
