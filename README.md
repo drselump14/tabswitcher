@@ -76,6 +76,7 @@ typing still filters.
 ```sh
 make install                # builds, signs, copies to ~/Applications, launches
 make app SIGN_ID=-          # ad-hoc signing if you have no identity
+make icon                   # rebuild Resources/AppIcon.icns from AppIcon.svg (needs rsvg-convert)
 .build/release/tabswitcher --list   # print the window list and exit (debug)
 .build/release/tabswitcher --demo [query|pin]   # show the panel for 3s (styling)
 TABSWITCHER_DEBUG=1 ...     # log slow per-app scans

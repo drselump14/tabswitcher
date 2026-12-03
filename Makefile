@@ -4,7 +4,7 @@ DEST     := $(HOME)/Applications/tabswitcher.app
 # Ad-hoc (-) works but macOS will ask again after every build.
 SIGN_ID  ?= linkroute-dev
 
-.PHONY: build app install run clean
+.PHONY: build app icon install run clean
 
 build:
 	swift build -c release
@@ -13,8 +13,20 @@ app: build
 	rm -rf $(APP)
 	mkdir -p $(APP)/Contents/MacOS
 	cp .build/release/tabswitcher $(APP)/Contents/MacOS/
+	mkdir -p $(APP)/Contents/Resources
 	cp Resources/Info.plist $(APP)/Contents/
+	cp Resources/AppIcon.icns $(APP)/Contents/Resources/
 	codesign --force --sign "$(SIGN_ID)" $(APP)
+
+# Regenerate Resources/AppIcon.icns from the SVG (needs rsvg-convert: brew install librsvg).
+icon:
+	rm -rf build/AppIcon.iconset
+	mkdir -p build/AppIcon.iconset
+	for s in 16 32 128 256 512; do \
+	  rsvg-convert -w $$s -h $$s Resources/AppIcon.svg -o build/AppIcon.iconset/icon_$${s}x$${s}.png; \
+	  rsvg-convert -w $$((s*2)) -h $$((s*2)) Resources/AppIcon.svg -o build/AppIcon.iconset/icon_$${s}x$${s}@2x.png; \
+	done
+	iconutil -c icns build/AppIcon.iconset -o Resources/AppIcon.icns
 
 install: app
 	-pkill -x tabswitcher
