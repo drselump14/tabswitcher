@@ -7,18 +7,18 @@ Vertical, keyboard-driven window switcher for macOS (a Contexts-style clone).
 | Mode | Key | Action |
 |---|---|---|
 | — | `cmd+tab` (`cmd+shift+tab`) | open, select previous window (last window) |
-| hold `cmd` | `tab` / `n` / `j` / `↓` | next |
-| hold `cmd` | `shift+tab` / `p` / `k` / `↑` / `` ` `` | previous |
+| hold `cmd` | `tab` / `j` / `↓` | next |
+| hold `cmd` | `shift+tab` / `k` / `↑` / `` ` `` | previous |
 | hold `cmd` | `i` | pin: stays open after releasing `cmd`; same keys work without `cmd` (`i` again unpins) |
 | hold `cmd` / search | `cmd+,` | open config.yaml |
 | hold `cmd` | `s` | search mode |
-| hold `cmd` / search | `cmd+v` | toggle preview (until `preview:` in the config changes) |
+| hold `cmd` / search | `cmd+p` | toggle preview (until `preview:` in the config changes) |
 | hold `cmd` / search | `cmd+w` | close selected window (switcher stays open) |
 | hold `cmd` / search | `cmd+q` | quit selected window's app (switcher stays open) |
 | hold `cmd` | release `cmd`, `return` | switch |
 | any | `esc` | cancel |
 | search | type | fuzzy filter (app name + title, space-separated terms) |
-| search | `cmd`/`ctrl` + `n`/`p` or `j`/`k`, `↑`/`↓`, `tab` | move |
+| search | `cmd`/`ctrl` + `j`/`k`, `ctrl` + `n`/`p`, `↑`/`↓`, `tab` | move |
 | search | `return` | switch |
 | search | `backspace` (`opt`/`ctrl` = word) | delete |
 
@@ -53,11 +53,11 @@ disables it. `tabswitcher --keys` prints the effective bindings.
 ```yaml
 keys:
   activate: cmd+tab            # +shift opens from the bottom; releasing cmd switches
-  next: [cmd+tab, cmd+n, cmd+j, down, ctrl+n, ctrl+j]
-  prev: [cmd+shift+tab, cmd+p, cmd+k, "cmd+`", up, ctrl+p, ctrl+k]
+  next: [cmd+tab, cmd+j, down, ctrl+n, ctrl+j]
+  prev: [cmd+shift+tab, cmd+k, "cmd+`", up, ctrl+p, ctrl+k]
   pin: cmd+i
   search: cmd+s
-  preview: cmd+v
+  preview: cmd+p
   close_window: cmd+w
   quit_app: cmd+q
   open_config: "cmd+,"
@@ -65,8 +65,8 @@ keys:
   cancel: escape
 ```
 
-While the list is open the activate modifier is optional, so `cmd+n` also works
-as `n` when pinned. In search mode letter keys need their modifier, so plain
+While the list is open the activate modifier is optional, so `cmd+j` also works
+as `j` when pinned. In search mode letter keys need their modifier, so plain
 typing still filters.
 
 ## Build / install

@@ -82,11 +82,11 @@ struct Keymap {
     var bindings: [KeyAction: [KeySpec]] = defaultBindings
 
     static let defaultBindings: [KeyAction: [KeySpec]] = [
-        .next: ["cmd+tab", "cmd+n", "cmd+j", "down", "ctrl+n", "ctrl+j"],
-        .prev: ["cmd+shift+tab", "cmd+p", "cmd+k", "cmd+`", "up", "ctrl+p", "ctrl+k"],
+        .next: ["cmd+tab", "cmd+j", "down", "ctrl+n", "ctrl+j"],
+        .prev: ["cmd+shift+tab", "cmd+k", "cmd+`", "up", "ctrl+p", "ctrl+k"],
         .pin: ["cmd+i"],
         .search: ["cmd+s"],
-        .preview: ["cmd+v"],
+        .preview: ["cmd+p"],
         .closeWindow: ["cmd+w"],
         .quitApp: ["cmd+q"],
         .openConfig: ["cmd+,"],
@@ -101,7 +101,7 @@ struct Keymap {
     /// Action for a key pressed while the switcher is open.
     ///
     /// List mode (held or pinned): hold modifiers are ignored on both sides, so
-    /// "cmd+n" works as n while cmd is held and as plain n when pinned.
+    /// "cmd+j" works as j while cmd is held and as plain j when pinned.
     /// Search mode: printing keys need their exact modifiers (and at least one
     /// of cmd/ctrl/alt) so plain typing still filters; non-printing keys
     /// (arrows, tab, return, escape...) ignore the hold modifiers.

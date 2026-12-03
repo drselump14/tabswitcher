@@ -107,7 +107,7 @@ final class SwitcherPanel {
         header.isHidden = !showHeader
         if showHeader {
             header.stringValue = searchMode ? "🔍 " + query + "▏"
-                : "📌 Pinned · n/p move · return switch · esc cancel"
+                : "📌 Pinned · j/k move · return switch · esc cancel"
             header.frame = NSRect(x: pad + 10, y: y - headerH + 6, width: listW - 20, height: 22)
             y -= headerH
         }

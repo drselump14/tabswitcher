@@ -89,7 +89,7 @@ private struct RawConfig: Decodable {
     var ignore: [RawRule]?
 }
 
-/// `next: cmd+n` or `next: [cmd+n, down]`.
+/// `next: cmd+j` or `next: [cmd+j, down]`.
 private enum OneOrMany: Decodable {
     case one(String), many([String])
     init(from decoder: Decoder) throws {
@@ -164,15 +164,15 @@ show_hidden: true
 # Format: [cmd+][ctrl+][alt+][shift+]key  (keys: a-z 0-9 , . / ; ' [ ] - = `
 # tab space return enter escape backspace up down left right f1-f12 ...).
 # While the list is open the activate modifier (cmd) is optional, so
-# "cmd+n" also works as plain n when pinned. In search mode letter keys
+# "cmd+j" also works as plain j when pinned. In search mode letter keys
 # need their modifier, so typing still filters. Uncomment to change:
 # keys:
 #   activate: cmd+tab            # +shift opens from the bottom
-#   next: [cmd+tab, cmd+n, cmd+j, down, ctrl+n, ctrl+j]
-#   prev: [cmd+shift+tab, cmd+p, cmd+k, "cmd+`", up, ctrl+p, ctrl+k]
+#   next: [cmd+tab, cmd+j, down, ctrl+n, ctrl+j]
+#   prev: [cmd+shift+tab, cmd+k, "cmd+`", up, ctrl+p, ctrl+k]
 #   pin: cmd+i
 #   search: cmd+s
-#   preview: cmd+v
+#   preview: cmd+p
 #   close_window: cmd+w
 #   quit_app: cmd+q
 #   open_config: "cmd+,"

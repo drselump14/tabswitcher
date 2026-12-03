@@ -10,14 +10,15 @@ final class KeymapTests: XCTestCase {
     }
 
     func testListModeIgnoresHoldModifier() {
-        XCTAssertEqual(act("cmd+n"), .next)
-        XCTAssertEqual(act("n"), .next)          // pinned, cmd released
+        XCTAssertEqual(act("cmd+j"), .next)
+        XCTAssertEqual(act("j"), .next)          // pinned, cmd released
+        XCTAssertNil(act("cmd+n"))
         XCTAssertEqual(act("cmd+tab"), .next)
         XCTAssertEqual(act("cmd+shift+tab"), .prev)
         XCTAssertEqual(act("cmd+k"), .prev)
         XCTAssertEqual(act("cmd+i"), .pin)
-        XCTAssertEqual(act("cmd+p"), .prev)
-        XCTAssertEqual(act("p"), .prev)
+        XCTAssertEqual(act("cmd+p"), .preview)
+        XCTAssertEqual(act("p"), .preview)
         XCTAssertEqual(act("cmd+,"), .openConfig)
         XCTAssertEqual(act("escape"), .cancel)
         XCTAssertEqual(act("cmd+return"), .switchTo)
@@ -27,15 +28,16 @@ final class KeymapTests: XCTestCase {
     func testSearchModeKeepsTyping() {
         XCTAssertNil(act("n", search: true))       // typed into the query
         XCTAssertNil(act("s", search: true))
-        XCTAssertEqual(act("cmd+n", search: true), .next)
+        XCTAssertEqual(act("cmd+j", search: true), .next)
+        XCTAssertEqual(act("ctrl+n", search: true), .next)
         XCTAssertEqual(act("ctrl+k", search: true), .prev)
-        XCTAssertEqual(act("cmd+p", search: true), .prev)
+        XCTAssertEqual(act("cmd+p", search: true), .preview)
         XCTAssertNil(act("p", search: true))
         XCTAssertEqual(act("tab", search: true), .next)
         XCTAssertEqual(act("shift+tab", search: true), .prev)
         XCTAssertEqual(act("down", search: true), .next)
         XCTAssertEqual(act("return", search: true), .switchTo)
-        XCTAssertEqual(act("cmd+v", search: true), .preview)
+        XCTAssertNil(act("cmd+v", search: true))
     }
 
     func testParseOverrides() throws {
