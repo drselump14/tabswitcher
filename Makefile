@@ -1,5 +1,5 @@
 APP      := build/tabswitcher.app
-DEST     := $(HOME)/Applications/tabswitcher.app
+DEST     := /Applications/tabswitcher.app
 # A stable signing identity keeps the Accessibility grant across rebuilds.
 # Ad-hoc (-) works but macOS will ask again after every build.
 SIGN_ID  ?= linkroute-dev
@@ -31,7 +31,6 @@ icon:
 install: app
 	-pkill -x tabswitcher
 	rm -rf $(DEST)
-	mkdir -p $(HOME)/Applications
 	cp -R $(APP) $(DEST)
 	open $(DEST)
 

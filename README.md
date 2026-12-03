@@ -74,7 +74,7 @@ typing still filters.
 ## Build / install
 
 ```sh
-make install                # builds, signs, copies to ~/Applications, launches
+make install                # builds, signs, copies to /Applications, launches
 make app SIGN_ID=-          # ad-hoc signing if you have no identity
 make icon                   # rebuild Resources/AppIcon.icns from AppIcon.svg (needs rsvg-convert)
 .build/release/tabswitcher --list   # print the window list and exit (debug)
