@@ -1,7 +1,7 @@
 import AppKit
 
 private let rowH: CGFloat = 40
-private let listW: CGFloat = 640
+private let listW: CGFloat = 500
 private let pad: CGFloat = 10
 private let headerH: CGFloat = 48
 private let radius: CGFloat = 16
@@ -291,8 +291,8 @@ private final class RowView: NSView {
         highlight.frame = bounds.insetBy(dx: 0, dy: 2)
         CATransaction.commit()
         icon.frame = NSRect(x: 12, y: (h - 26) / 2, width: 26, height: 26)
-        app.frame = NSRect(x: bounds.width - 182, y: (h - 16) / 2, width: 168, height: 16)
-        title.frame = NSRect(x: 50, y: (h - 19) / 2, width: bounds.width - 50 - 192, height: 19)
+        app.frame = NSRect(x: bounds.width - 144, y: (h - 16) / 2, width: 130, height: 16)
+        title.frame = NSRect(x: 50, y: (h - 19) / 2, width: bounds.width - 50 - 154, height: 19)
     }
 
     func set(_ w: WinItem, selected: Bool, query: String, accent: NSColor) {
