@@ -80,6 +80,13 @@ final class Switcher {
         render()
     }
 
+    /// cmd+,: close the switcher and open config.yaml in its default app.
+    func openConfig() {
+        guard active else { return }
+        close()
+        NSWorkspace.shared.open(Config.path)
+    }
+
     func togglePreview() {
         guard active else { return }
         previewOn.toggle()

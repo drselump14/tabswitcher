@@ -12,6 +12,7 @@ private enum Key {
     static let v: Int64 = 9
     static let w: Int64 = 13
     static let q: Int64 = 12
+    static let comma: Int64 = 43
     static let esc: Int64 = 53
     static let ret: Int64 = 36
     static let enter: Int64 = 76
@@ -24,7 +25,7 @@ private enum Key {
 ///
 /// Hold mode (cmd held):  tab / cmd+n / down = next, shift+tab / cmd+p / ` / up = previous,
 ///                        cmd+s = search, cmd+v = toggle preview, cmd+w = close window,
-///                        cmd+q = quit app, esc = cancel, return or releasing cmd = switch.
+///                        cmd+q = quit app, cmd+, = open config, esc = cancel, return or releasing cmd = switch.
 /// Search mode:           type to filter, cmd/ctrl+n|p or arrows to move, cmd+v = preview, return = switch, esc = cancel.
 final class KeyTap {
     private let switcher: Switcher
@@ -91,6 +92,7 @@ final class KeyTap {
                 case Key.v: action = { [s = switcher] in s.togglePreview() }
                 case Key.w: action = { [s = switcher] in s.closeSelected() }
                 case Key.q: action = { [s = switcher] in s.quitSelectedApp() }
+                case Key.comma: action = { [s = switcher] in s.openConfig() }
                 case Key.esc: action = { [s = switcher] in s.cancel() }
                 case Key.ret, Key.enter: action = { [s = switcher] in s.commit() }
                 default: action = nil
@@ -104,6 +106,9 @@ final class KeyTap {
                 case Key.tab: action = { [s = switcher] in s.move(shift ? -1 : 1) }
                 case Key.n where cmd || ctrl: action = { [s = switcher] in s.move(1) }
                 case Key.p where cmd || ctrl: action = { [s = switcher] in s.move(-1) }
+                case Key.j where cmd || ctrl: action = { [s = switcher] in s.move(1) }
+                case Key.k where cmd || ctrl: action = { [s = switcher] in s.move(-1) }
+                case Key.comma where cmd: action = { [s = switcher] in s.openConfig() }
                 case Key.v where cmd: action = { [s = switcher] in s.togglePreview() }
                 case Key.w where cmd: action = { [s = switcher] in s.closeSelected() }
                 case Key.q where cmd: action = { [s = switcher] in s.quitSelectedApp() }
