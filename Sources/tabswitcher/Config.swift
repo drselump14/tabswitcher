@@ -31,6 +31,8 @@ struct Config {
     var backgroundColor: NSColor?   // nil = graphite #2B2B2E
     var keys = Keymap()
     var ignore: [IgnoreRule] = []
+    /// kitty remote-control sockets (globs) to look for Claude sessions in.
+    var claudeKittySockets = ClaudeScanner.defaultSockets
 
     static let dir = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent(".config/tabswitcher")
@@ -91,6 +93,7 @@ private struct RawConfig: Decodable {
     var background_color: String?
     var keys: [String: OneOrMany]?
     var ignore: [RawRule]?
+    var claude_kitty_sockets: OneOrMany?
 }
 
 /// `next: cmd+j` or `next: [cmd+j, down]`.
@@ -134,7 +137,11 @@ func parseConfig(_ text: String) throws -> Config {
             if let k = KeySpec(text) { specs.append(k) }
             else { NSLog("tabswitcher: config.yaml: keys.\(name): unknown key \"\(text)\"") }
         }
-        if name == "activate" {
+        if name == "claude_activate" {
+            if value.list.isEmpty { cfg.keys.claudeActivate = nil }
+            else if let first = specs.first, !first.mods.subtracting(.shift).isEmpty { cfg.keys.claudeActivate = first }
+            else { NSLog("tabswitcher: config.yaml: keys.claude_activate needs a modifier, e.g. alt+tab") }
+        } else if name == "activate" {
             if let first = specs.first, !first.mods.subtracting(.shift).isEmpty { cfg.keys.activate = first }
             else { NSLog("tabswitcher: config.yaml: keys.activate needs a modifier, e.g. cmd+tab") }
         } else if let action = KeyAction(rawValue: name) {
@@ -143,6 +150,7 @@ func parseConfig(_ text: String) throws -> Config {
             NSLog("tabswitcher: config.yaml: keys: unknown action \(name)")
         }
     }
+    if let v = raw.claude_kitty_sockets { cfg.claudeKittySockets = v.list }
     for (i, r) in (raw.ignore ?? []).enumerated() {
         var rule = IgnoreRule(app: r.app, bundleID: r.bundle_id)
         if let t = r.title {
@@ -186,6 +194,7 @@ show_hidden: true
 # need their modifier, so typing still filters. Uncomment to change:
 # keys:
 #   activate: cmd+tab            # +shift opens from the bottom
+#   claude_activate: alt+tab     # only Claude Code sessions (kitty); [] = off
 #   next: [cmd+tab, cmd+j, down, ctrl+n, ctrl+j]
 #   prev: [cmd+shift+tab, cmd+k, "cmd+`", up, ctrl+p, ctrl+k]
 #   pin: cmd+i
@@ -197,6 +206,11 @@ show_hidden: true
 #   open_config: "cmd+,"
 #   switch: [return, enter]
 #   cancel: escape
+
+# claude_activate lists Claude Code sessions running in kitty (directly or
+# in tmux). kitty needs remote control: allow_remote_control yes and
+# listen_on unix:/tmp/mykitty in kitty.conf. Sockets to ask (globs):
+# claude_kitty_sockets: ["/tmp/mykitty*", "/tmp/kitty*"]
 
 # Ignore rules. Every field given in a rule must match:
 #   app:       exact app name

@@ -11,6 +11,8 @@ struct WinItem {
     var icon: NSImage?
     var minimized: Bool
     var hidden: Bool
+    /// Extra step after focusing the OS window (e.g. pick the kitty tab).
+    var onFocus: (() -> Void)? = nil
 
     var displayTitle: String { title.isEmpty ? appName : title }
 }
@@ -73,6 +75,18 @@ final class WindowStore {
             if w.hidden && !cfg.showHidden { return false }
             return !cfg.isIgnored(app: w.appName, bundleID: w.bundleID, title: w.title)
         }
+    }
+
+    /// Every window in MRU order, without config filtering.
+    func orderedAll() -> [WinItem] {
+        var out: [WinItem] = []
+        var seen = Set<CGWindowID>()
+        for id in mru {
+            guard let w = items[id], seen.insert(id).inserted else { continue }
+            out.append(w)
+        }
+        for (id, w) in items where !seen.contains(id) { out.append(w) }
+        return out
     }
 
     func moveToFront(_ id: CGWindowID) {

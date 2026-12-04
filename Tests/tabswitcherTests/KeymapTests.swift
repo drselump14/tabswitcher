@@ -66,3 +66,37 @@ final class KeymapTests: XCTestCase {
         XCTAssertEqual(KeySpec("Cmd+Shift+Tab"), KeySpec(code: 48, mods: [.cmd, .shift]))
     }
 }
+
+final class ClaudeModeTests: XCTestCase {
+    func testHoldingAltUsesSameBindings() {
+        let km = Keymap()
+        func act(_ s: String) -> KeyAction? {
+            let k = KeySpec(s)!
+            return km.action(code: k.code, mods: k.mods, search: false, hold: .alt)
+        }
+        XCTAssertEqual(act("alt+tab"), .next)
+        XCTAssertEqual(act("alt+shift+tab"), .prev)
+        XCTAssertEqual(act("alt+j"), .next)
+        XCTAssertEqual(act("alt+q"), .quitApp)
+        XCTAssertEqual(act("alt+m"), .minimizeWindow)
+        XCTAssertEqual(act("j"), .next)   // pinned
+    }
+
+    func testClaudeActivateConfig() throws {
+        XCTAssertEqual(Keymap().claudeActivate, KeySpec("alt+tab"))
+        XCTAssertEqual(try parseConfig("keys:\n  claude_activate: ctrl+tab").keys.claudeActivate, KeySpec("ctrl+tab"))
+        XCTAssertNil(try parseConfig("keys:\n  claude_activate: []").keys.claudeActivate)
+        XCTAssertEqual(try parseConfig("claude_kitty_sockets: /tmp/k*").claudeKittySockets, ["/tmp/k*"])
+    }
+
+    func testTitles() {
+        XCTAssertTrue(ClaudeScanner.isClaude(command: "2.1.336", title: ""))
+        XCTAssertTrue(ClaudeScanner.isClaude(command: "claude", title: ""))
+        XCTAssertFalse(ClaudeScanner.isClaude(command: "zsh", title: "✳ x"))
+        XCTAssertFalse(ClaudeScanner.isClaude(command: "1.2", title: ""))
+        XCTAssertTrue(ClaudeScanner.cleanTitle("✳ Fix sidebar") == ("Fix sidebar", false))
+        XCTAssertTrue(ClaudeScanner.cleanTitle("⠐ Fix sidebar") == ("Fix sidebar", true))
+        XCTAssertTrue(ClaudeScanner.cleanTitle("plain") == ("plain", false))
+        XCTAssertTrue(ClaudeScanner.cleanTitle("✳") == ("Claude", false))
+    }
+}

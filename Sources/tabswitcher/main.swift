@@ -77,6 +77,18 @@ if CommandLine.arguments.contains("--list") {
     RunLoop.main.run()
 }
 
+// `tabswitcher --claude`: print the Claude sessions found, then exit.
+if CommandLine.arguments.contains("--claude") {
+    let cfg = ConfigStore().config
+    let t0 = Date()
+    let found = ClaudeScanner.scan(socketGlobs: cfg.claudeKittySockets)
+    for s in found {
+        print("\(s.windowID)\t\(s.busy ? "working" : "idle")\t\(s.folder)\t\(s.title)\t(kitty \(s.kittySocket) #\(s.kittyWindowID))")
+    }
+    print("-- \(found.count) sessions, \(Int(Date().timeIntervalSince(t0) * 1000)) ms")
+    exit(0)
+}
+
 // `tabswitcher --keys`: print the effective key bindings, then exit.
 if CommandLine.arguments.contains("--keys") {
     print(ConfigStore().config.keys.describe())

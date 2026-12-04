@@ -1,5 +1,7 @@
 import AppKit
 
+enum SwitcherMode { case windows, claude }
+
 /// Switcher state machine. Main thread only.
 final class Switcher {
     let store: WindowStore
@@ -8,6 +10,12 @@ final class Switcher {
     let preview = PreviewProvider()
 
     private(set) var active = false
+    private(set) var mode = SwitcherMode.windows
+    /// Modifiers held to open this time; releasing them switches.
+    private(set) var hold: Mods = .cmd
+    /// Last scan, shown at once on the next open while a new scan runs.
+    private var claudeSessions: [ClaudeSession] = []
+    private var claudeScanning = false
     private(set) var searchMode = false
     /// cmd+p: stay open after cmd is released; keys then work without cmd.
     private(set) var pinned = false
@@ -33,14 +41,16 @@ final class Switcher {
 
     // MARK: Actions
 
-    func open(reverse: Bool = false) {
+    func open(reverse: Bool = false, mode: SwitcherMode = .windows, hold: Mods = .cmd) {
+        self.mode = mode
+        self.hold = hold
         configStore.reloadIfChanged()
         if configStore.version != seenConfigVersion {
             seenConfigVersion = configStore.version
             previewOn = configStore.config.preview
         }
         let cfg = configStore.config
-        all = store.ordered(cfg)
+        all = mode == .claude ? claudeItems() : store.ordered(cfg)
         active = true
         searchMode = false
         pinned = false
@@ -48,6 +58,7 @@ final class Switcher {
         query = ""
         filtered = all
         selected = filtered.count > 1 ? (reverse ? filtered.count - 1 : 1) : 0
+        if mode == .claude { scanClaude() }
         panel.present(maxRows: cfg.maxRows, preview: previewOn, previewWidth: cfg.previewWidth,
                       previewOpacity: cfg.previewOpacity, listOpacity: cfg.listOpacity,
                       accent: cfg.accentColor, background: cfg.backgroundColor)
@@ -57,10 +68,48 @@ final class Switcher {
         // Refresh titles / new windows behind the scenes; keep the selection.
         store.refresh { [weak self] in
             guard let self, self.active else { return }
-            let keep = self.filtered.indices.contains(self.selected) ? self.filtered[self.selected].id : nil
-            self.all = self.store.ordered(self.configStore.config)
-            self.applyFilter(keepSelection: keep)
+            self.reload()
         }
+    }
+
+    private func reload() {
+        let keep = filtered.indices.contains(selected) ? filtered[selected].id : nil
+        all = mode == .claude ? claudeItems() : store.ordered(configStore.config)
+        applyFilter(keepSelection: keep)
+    }
+
+    private func scanClaude() {
+        guard !claudeScanning else { return }
+        claudeScanning = true
+        let globs = configStore.config.claudeKittySockets
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let found = ClaudeScanner.scan(socketGlobs: globs)
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.claudeScanning = false
+                let changed = found != self.claudeSessions
+                self.claudeSessions = found
+                if changed, self.active, self.mode == .claude { self.reload() }
+            }
+        }
+    }
+
+    /// Claude sessions as list rows, in window MRU order: session title,
+    /// folder on the right.
+    private func claudeItems() -> [WinItem] {
+        var byWindow: [CGWindowID: [ClaudeSession]] = [:]
+        for s in claudeSessions { byWindow[s.windowID, default: []].append(s) }
+        var out: [WinItem] = []
+        for w in store.orderedAll() {
+            for s in byWindow[w.id] ?? [] {
+                var item = w
+                item.title = s.title
+                item.appName = s.folder
+                item.onFocus = { ClaudeScanner.focusKittyWindow(s) }
+                out.append(item)
+            }
+        }
+        return out
     }
 
     func move(_ delta: Int) {
@@ -171,7 +220,10 @@ final class Switcher {
         guard active else { return }
         let target = filtered.indices.contains(selected) ? filtered[selected] : nil
         close()
-        if let target { store.focus(target) }
+        if let target {
+            store.focus(target)
+            target.onFocus?()
+        }
     }
 
     func cancel() {
@@ -219,8 +271,10 @@ final class Switcher {
             let key = configStore.config.keys.bindings[.quitApp]?.first?.description ?? "quit_app"
             confirm = "Quit \(w.appName)?  \(key) again"
         }
+        let empty = mode == .claude ? (claudeScanning && claudeSessions.isEmpty ? "Looking for Claude sessions…"
+                                                                                : "No Claude sessions") : nil
         panel.update(items: filtered, selected: selected, searchMode: searchMode, pinned: pinned, query: query,
-                     confirm: confirm)
+                     confirm: confirm, emptyText: empty)
         if previewOn {
             let item = filtered.indices.contains(selected) ? filtered[selected] : nil
             preview.request(item?.id) { [weak self] image in

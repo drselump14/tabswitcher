@@ -41,7 +41,7 @@ final class KeyTap {
 
         case .flagsChanged:
             if switcher.active && !switcher.searchMode && !switcher.pinned
-                && !Mods(event.flags).isSuperset(of: keymap.holdMods) {
+                && !Mods(event.flags).isSuperset(of: switcher.hold) {
                 switcher.commit()
             }
             return Unmanaged.passUnretained(event)
@@ -58,21 +58,24 @@ final class KeyTap {
             if !switcher.active {
                 guard !mods.isDisjoint(with: [.cmd, .ctrl, .alt]) else { return Unmanaged.passUnretained(event) }
                 switcher.configStore.reloadIfChanged()  // a stat(); picks up a new activate key
-                let act = keymap.activate
-                guard code == act.code else { return Unmanaged.passUnretained(event) }
-                let reverse: Bool
-                if mods == act.mods { reverse = false }
-                else if !act.mods.contains(.shift) && mods == act.mods.union(.shift) { reverse = true }
-                else { return Unmanaged.passUnretained(event) }
-                swallowed.insert(code)
-                switcher.open(reverse: reverse)
-                return nil
+                let modes: [(KeySpec, SwitcherMode)] = [(keymap.activate, .windows)]
+                    + (keymap.claudeActivate.map { [($0, .claude)] } ?? [])
+                for (act, mode) in modes where code == act.code {
+                    let reverse: Bool
+                    if mods == act.mods { reverse = false }
+                    else if !act.mods.contains(.shift) && mods == act.mods.union(.shift) { reverse = true }
+                    else { continue }
+                    swallowed.insert(code)
+                    switcher.open(reverse: reverse, mode: mode, hold: act.mods.subtracting(.shift))
+                    return nil
+                }
+                return Unmanaged.passUnretained(event)
             }
 
             swallowed.insert(code)
             let search = switcher.searchMode
             if switcher.pendingQuit != nil {
-                let a = keymap.action(code: code, mods: mods, search: search)
+                let a = keymap.action(code: code, mods: mods, search: search, hold: switcher.hold)
                 if a != .quitApp {
                     switcher.cancelConfirm()
                     if a == .cancel { return nil }  // esc only dismisses the question
@@ -82,7 +85,7 @@ final class KeyTap {
                 switcher.backspace(word: mods.contains(.alt) || mods.contains(.ctrl))
                 return nil
             }
-            if let action = keymap.action(code: code, mods: mods, search: search) {
+            if let action = keymap.action(code: code, mods: mods, search: search, hold: switcher.hold) {
                 perform(action)
             } else if search && mods.isDisjoint(with: [.cmd, .ctrl]) {
                 let text = chars(event)

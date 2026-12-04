@@ -103,7 +103,7 @@ final class SwitcherPanel {
     }
 
     func update(items: [WinItem], selected: Int, searchMode: Bool, pinned: Bool, query: String,
-                confirm: String? = nil) {
+                confirm: String? = nil, emptyText: String? = nil) {
         let showHeader = searchMode || pinned || confirm != nil
         let visible = min(items.count, maxRows)
         if selected < top { top = selected }
@@ -128,7 +128,7 @@ final class SwitcherPanel {
             y -= headerH
         }
         empty.isHidden = !items.isEmpty
-        empty.stringValue = searchMode ? "No matches" : "No windows"
+        empty.stringValue = searchMode ? "No matches" : (emptyText ?? "No windows")
         empty.frame = NSRect(x: pad, y: y - rowH + 11, width: listW, height: 18)
 
         let q = searchMode ? query : ""

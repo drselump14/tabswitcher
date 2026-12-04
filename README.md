@@ -7,6 +7,7 @@ Vertical, keyboard-driven window switcher for macOS (a Contexts-style clone).
 | Mode | Key | Action |
 |---|---|---|
 | — | `cmd+tab` (`cmd+shift+tab`) | open, select previous window (last window) |
+| — | `alt+tab` (`alt+shift+tab`) | same, but only running Claude Code sessions (see below); hold `alt` instead of `cmd` |
 | hold `cmd` | `tab` / `j` / `↓` | next |
 | hold `cmd` | `shift+tab` / `k` / `↑` / `` ` `` | previous |
 | hold `cmd` | `i` | pin: stays open after releasing `cmd`; same keys work without `cmd` (`i` again unpins) |
@@ -24,6 +25,12 @@ Vertical, keyboard-driven window switcher for macOS (a Contexts-style clone).
 | search | `backspace` (`opt`/`ctrl` = word) | delete |
 
 Clicking a row also switches.
+
+## Claude sessions (`alt+tab`)
+
+Lists only Claude Code sessions running in kitty, directly or inside tmux: the session title (what Claude puts in the terminal title) and its folder. Switching raises the kitty OS window and focuses the right kitty tab. All keys work as in the window list, with `alt` held instead of `cmd`.
+
+kitty needs remote control (`allow_remote_control yes`, `listen_on unix:/tmp/mykitty` in kitty.conf). Every kitty instance's socket matching `claude_kitty_sockets` (default `/tmp/mykitty*`, `/tmp/kitty*`) is asked; a window running a tmux client is looked up on that tmux server. `tabswitcher --claude` prints what it finds. Change the key with `keys.claude_activate` (`[]` turns it off).
 
 ## Config
 
@@ -56,6 +63,7 @@ disables it. `tabswitcher --keys` prints the effective bindings.
 ```yaml
 keys:
   activate: cmd+tab            # +shift opens from the bottom; releasing cmd switches
+  claude_activate: alt+tab     # Claude sessions only; [] = off
   next: [cmd+tab, cmd+j, down, ctrl+n, ctrl+j]
   prev: [cmd+shift+tab, cmd+k, "cmd+`", up, ctrl+p, ctrl+k]
   pin: cmd+i

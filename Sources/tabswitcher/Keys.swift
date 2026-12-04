@@ -80,6 +80,8 @@ enum KeyAction: String, CaseIterable {
 
 struct Keymap {
     var activate = KeySpec("cmd+tab")!
+    /// Opens the switcher with only Claude Code sessions; nil = off.
+    var claudeActivate: KeySpec? = KeySpec("alt+tab")!
     var bindings: [KeyAction: [KeySpec]] = defaultBindings
 
     static let defaultBindings: [KeyAction: [KeySpec]] = [
@@ -107,8 +109,11 @@ struct Keymap {
     /// Search mode: printing keys need their exact modifiers (and at least one
     /// of cmd/ctrl/alt) so plain typing still filters; non-printing keys
     /// (arrows, tab, return, escape...) ignore the hold modifiers.
-    func action(code: Int64, mods: Mods, search: Bool) -> KeyAction? {
-        let loose = mods.subtracting(holdMods)
+    ///
+    /// `hold` is what the user holds right now (claude_activate may use
+    /// another modifier); bindings are written for `holdMods`.
+    func action(code: Int64, mods: Mods, search: Bool, hold: Mods? = nil) -> KeyAction? {
+        let loose = mods.subtracting(hold ?? holdMods)
         for a in KeyAction.allCases {
             for spec in bindings[a] ?? [] where spec.code == code {
                 if !search || spec.isNonPrinting {
@@ -122,7 +127,8 @@ struct Keymap {
     }
 
     func describe() -> String {
-        var lines = ["activate: \(activate)  (+shift = open from the bottom)"]
+        var lines = ["activate: \(activate)  (+shift = open from the bottom)",
+                     "claude_activate: \(claudeActivate.map(\.description) ?? "off")  (Claude sessions only)"]
         for a in KeyAction.allCases {
             lines.append("\(a.rawValue): " + (bindings[a] ?? []).map(\.description).joined(separator: ", "))
         }
