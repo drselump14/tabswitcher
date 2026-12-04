@@ -100,3 +100,30 @@ final class ClaudeModeTests: XCTestCase {
         XCTAssertTrue(ClaudeScanner.cleanTitle("✳") == ("Claude", false))
     }
 }
+
+final class SessionFilesTests: XCTestCase {
+    func testProjectDirName() {
+        XCTAssertEqual(SessionFiles.projectDirName("/Users/dr_selump14/repos/my-project/mailsync"),
+                       "-Users-dr-selump14-repos-my-project-mailsync")
+    }
+
+    func testCleanPrompt() {
+        XCTAssertEqual(SessionFiles.cleanPrompt("on tabswitcher add confirmation when quit app"),
+                       "on tabswitcher add confirmation when quit app")
+        XCTAssertNil(SessionFiles.cleanPrompt("gc"))
+        XCTAssertNil(SessionFiles.cleanPrompt("nice .. gc"))
+        XCTAssertNil(SessionFiles.cleanPrompt("/rename foo bar baz"))
+        XCTAssertEqual(SessionFiles.cleanPrompt("<pasted_content id=\"1\">secret\nstuff</pasted_content> fix the auth bug please\nmore"),
+                       "fix the auth bug please")
+        XCTAssertNil(SessionFiles.cleanPrompt("<command-name>/rename</command-name><command-args>x</command-args>"))
+    }
+
+    func testHumanPrompt() {
+        let human = #"{"type":"user","isSidechain":false,"message":{"role":"user","content":"make the sidebar hidden by default"},"origin":{"kind":"human"}}"#
+        XCTAssertEqual(SessionFiles.humanPrompt(human), "make the sidebar hidden by default")
+        let tool = #"{"type":"user","message":{"role":"user","content":[{"type":"tool_result","content":"ok"}]}}"#
+        XCTAssertNil(SessionFiles.humanPrompt(tool))
+        let side = #"{"type":"user","isSidechain":true,"message":{"role":"user","content":"agent prompt goes here"}}"#
+        XCTAssertNil(SessionFiles.humanPrompt(side))
+    }
+}

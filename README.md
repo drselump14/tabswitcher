@@ -28,7 +28,7 @@ Clicking a row also switches.
 
 ## Claude sessions (`alt+tab`)
 
-Lists only Claude Code sessions running in kitty, directly or inside tmux: the session title (what Claude puts in the terminal title) and its folder. Switching raises the kitty OS window and focuses the right kitty tab. All keys work as in the window list, with `alt` held instead of `cmd`.
+Lists only Claude Code sessions running in kitty, directly or inside tmux. Each row shows a title and, on the right, the folder (`· working` while Claude is busy). The title is your `/rename` name if you set one, otherwise your latest message in that session (slash commands and one- or two-word replies like `gc` are skipped), so it follows the topic. Both come from Claude Code's own files (`~/.claude*/sessions/<pid>.json` and the end of the session transcript); nothing is generated. Switching raises the kitty OS window and focuses the right kitty tab. All keys work as in the window list, with `alt` held instead of `cmd`.
 
 kitty needs remote control (`allow_remote_control yes`, `listen_on unix:/tmp/mykitty` in kitty.conf). Every kitty instance's socket matching `claude_kitty_sockets` (default `/tmp/mykitty*`, `/tmp/kitty*`) is asked; a window running a tmux client is looked up on that tmux server. `tabswitcher --claude` prints what it finds. Change the key with `keys.claude_activate` (`[]` turns it off).
 

@@ -9,8 +9,7 @@ struct ClaudeSession: Equatable {
     let kittyWindowID: Int
     let title: String
     let cwd: String
-    /// Spinner in the title. Claude keeps ✳ during tool runs, so this is
-    /// only a hint (not shown).
+    /// Claude is working (its session file says busy).
     let busy: Bool
 
     var folder: String { cwd.isEmpty ? "claude" : (cwd as NSString).lastPathComponent }
@@ -65,14 +64,24 @@ enum ClaudeScanner {
             let cwd = p["cwd"] as? String ?? ""
             guard let exe = cmd.first.map({ ($0 as NSString).lastPathComponent }) else { continue }
             if exe == "claude" {
-                let (title, busy) = cleanTitle(kittyTitle)
-                return (title, cwd, busy)
+                return describe(pid: p["pid"] as? Int, terminalTitle: kittyTitle, cwd: cwd)
             }
             if exe == "tmux", let pane = claudePane(tmuxArgs: cmd) {
                 return pane
             }
         }
         return nil
+    }
+
+    /// Title and state from Claude's own files, else the terminal title:
+    /// a /rename name, else your latest message in the session.
+    private static func describe(pid: Int?, terminalTitle: String, cwd: String) -> (title: String, cwd: String, busy: Bool) {
+        let (fallback, spin) = cleanTitle(terminalTitle)
+        guard let pid, let info = SessionFiles.info(pid: pid) else { return (fallback, cwd, spin) }
+        let dir = info.cwd.isEmpty ? cwd : info.cwd
+        if info.nameSource == "user", !info.name.isEmpty { return (info.name, dir, info.busy) }
+        if let p = SessionFiles.lastPrompt(info) { return (p, dir, info.busy) }
+        return (fallback, dir, info.busy)
     }
 
     /// The first Claude pane on the tmux server the client talks to.
@@ -83,15 +92,14 @@ enum ClaudeScanner {
             server = [a, tmuxArgs[i + 1]]
             break
         }
-        let fmt = "#{pane_current_command}\t#{pane_title}\t#{pane_current_path}"
+        let fmt = "#{pane_current_command}\t#{pane_title}\t#{pane_current_path}\t#{pane_pid}"
         guard let data = run(tmux, server + ["list-panes", "-a", "-F", fmt], timeout: 1.0),
               let text = String(data: data, encoding: .utf8) else { return nil }
         for line in text.split(separator: "\n") {
             let f = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
-            guard f.count == 3 else { continue }
+            guard f.count == 4 else { continue }
             if isClaude(command: f[0], title: f[1]) {
-                let (title, busy) = cleanTitle(f[1])
-                return (title, f[2], busy)
+                return describe(pid: Int(f[3]), terminalTitle: f[1], cwd: f[2])
             }
         }
         return nil
@@ -179,5 +187,98 @@ enum ClaudeScanner {
         }
         p.waitUntilExit()
         return p.terminationStatus == 0 ? data : nil
+    }
+}
+
+/// Claude Code's own files: `<config>/sessions/<pid>.json` for every
+/// running session (id, cwd, name, busy/idle) and the session transcript
+/// `<config>/projects/<cwd>/<id>.jsonl`. Config dirs: ~/.claude*.
+enum SessionFiles {
+    struct Info {
+        let configDir: URL
+        let sessionID: String
+        let cwd: String
+        let name: String
+        let nameSource: String
+        let busy: Bool
+    }
+
+    static func configDirs() -> [URL] {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: home.path)) ?? []
+        return names.filter { $0 == ".claude" || $0.hasPrefix(".claude-") }.sorted()
+            .map { home.appendingPathComponent($0) }
+    }
+
+    static func info(pid: Int) -> Info? {
+        for dir in configDirs() {
+            let f = dir.appendingPathComponent("sessions/\(pid).json")
+            guard let data = try? Data(contentsOf: f),
+                  let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let id = j["sessionId"] as? String else { continue }
+            return Info(configDir: dir, sessionID: id, cwd: j["cwd"] as? String ?? "",
+                        name: j["name"] as? String ?? "", nameSource: j["nameSource"] as? String ?? "",
+                        busy: (j["status"] as? String) == "busy")
+        }
+        return nil
+    }
+
+    /// `/Users/a_b/x.y` -> `-Users-a-b-x-y`
+    static func projectDirName(_ cwd: String) -> String {
+        String(cwd.map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "-" })
+    }
+
+    static func transcript(_ i: Info) -> URL? {
+        let projects = i.configDir.appendingPathComponent("projects")
+        let direct = projects.appendingPathComponent(projectDirName(i.cwd)).appendingPathComponent(i.sessionID + ".jsonl")
+        if FileManager.default.fileExists(atPath: direct.path) { return direct }
+        for d in (try? FileManager.default.contentsOfDirectory(atPath: projects.path)) ?? [] {
+            let u = projects.appendingPathComponent(d).appendingPathComponent(i.sessionID + ".jsonl")
+            if FileManager.default.fileExists(atPath: u.path) { return u }
+        }
+        return nil
+    }
+
+    /// Your latest message that says something (not a slash command or a
+    /// one-word reply), from the transcript's last 256 KB.
+    static func lastPrompt(_ i: Info) -> String? {
+        guard let url = transcript(i), let fh = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? fh.close() }
+        let size = (try? fh.seekToEnd()) ?? 0
+        try? fh.seek(toOffset: size > 256 << 10 ? size - (256 << 10) : 0)
+        guard let data = try? fh.readToEnd(), let text = String(data: data, encoding: .utf8) else { return nil }
+        for line in text.split(separator: "\n").reversed() where line.contains("\"type\":\"user\"") {
+            if let p = humanPrompt(String(line)) { return p }
+        }
+        return nil
+    }
+
+    static func humanPrompt(_ line: String) -> String? {
+        guard let j = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any],
+              j["type"] as? String == "user", j["isSidechain"] as? Bool != true, j["isMeta"] as? Bool != true,
+              let msg = j["message"] as? [String: Any] else { return nil }
+        if let origin = j["origin"] as? [String: Any], let kind = origin["kind"] as? String, kind != "human" { return nil }
+        var text = ""
+        if let s = msg["content"] as? String { text = s }
+        else if let parts = msg["content"] as? [[String: Any]] {
+            text = parts.compactMap { $0["type"] as? String == "text" ? $0["text"] as? String : nil }.joined(separator: " ")
+        }
+        return cleanPrompt(text)
+    }
+
+    /// One line, no pastes or command tags; nil when too thin to name a session.
+    static func cleanPrompt(_ raw: String) -> String? {
+        var s = raw
+        while let a = s.range(of: "<"), let tagEnd = s.range(of: ">", range: a.upperBound..<s.endIndex) {
+            let tag = s[a.upperBound..<tagEnd.lowerBound]
+            guard let name = tag.split(separator: " ").first, name.allSatisfy({ $0.isLetter || $0 == "-" || $0 == "_" }),
+                  let close = s.range(of: "</\(name)>", range: tagEnd.upperBound..<s.endIndex) else { break }
+            s.removeSubrange(a.lowerBound..<close.upperBound)
+        }
+        s = s.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
+        s = s.trimmingCharacters(in: .whitespaces)
+        let words = s.split(separator: " ").filter { $0.contains(where: \.isLetter) }
+        if s.hasPrefix("/") || words.count < 3 { return nil }
+        return s
     }
 }

@@ -95,7 +95,7 @@ final class Switcher {
     }
 
     /// Claude sessions as list rows, in window MRU order: session title,
-    /// folder on the right.
+    /// folder (and "working") on the right.
     private func claudeItems() -> [WinItem] {
         var byWindow: [CGWindowID: [ClaudeSession]] = [:]
         for s in claudeSessions { byWindow[s.windowID, default: []].append(s) }
@@ -104,7 +104,7 @@ final class Switcher {
             for s in byWindow[w.id] ?? [] {
                 var item = w
                 item.title = s.title
-                item.appName = s.folder
+                item.appName = s.busy ? "\(s.folder) \u{00B7} working" : s.folder
                 item.onFocus = { ClaudeScanner.focusKittyWindow(s) }
                 out.append(item)
             }
