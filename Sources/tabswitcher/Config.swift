@@ -27,7 +27,7 @@ struct Config {
     var previewWidth = 1100
     var previewOpacity = 1.0
     var listOpacity = 0.85
-    var accentColor: NSColor?       // nil = graphite #4A4A50
+    var accentColor: NSColor?       // nil = blue #2F62D8
     var backgroundColor: NSColor?   // nil = graphite #2B2B2E
     var keys = Keymap()
     var ignore: [IgnoreRule] = []
@@ -173,9 +173,9 @@ preview_width: 1100
 # Transparency, 0.1 (faint) to 1.0 (solid). list_opacity only affects the
 # background; text stays crisp.
 list_opacity: 0.85
-# Colors as "#RRGGBB" (flat graphite by default).
+# Colors as "#RRGGBB" (flat: graphite panel, blue selection by default).
 # accent_color = selected row, background_color = panel.
-# accent_color: "#4A4A50"
+# accent_color: "#2F62D8"
 # background_color: "#2B2B2E"
 preview_opacity: 1.0
 

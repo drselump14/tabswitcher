@@ -43,7 +43,7 @@ opens; a broken file keeps the last good config and logs the error):
 preview: false        # thumbnail of the selected window (Screen Recording permission)
 preview_width: 1100   # points; every window gets the area of a 16:10 window this wide (own panel beside the list)
 list_opacity: 0.85    # background only; text stays crisp
-accent_color: "#4A4A50"     # selected row (default graphite)
+accent_color: "#2F62D8"     # selected row (default flat blue)
 background_color: "#2B2B2E" # panel (default graphite)
 preview_opacity: 1.0
 max_rows: 12

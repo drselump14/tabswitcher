@@ -6,9 +6,9 @@ private let pad: CGFloat = 10
 private let headerH: CGFloat = 48
 private let radius: CGFloat = 16
 
-/// Flat graphite theme defaults (config: background_color / accent_color).
+/// Flat theme defaults: graphite panel, blue selection (config: background_color / accent_color).
 private let defaultBackground = NSColor(hex: "#2B2B2E")!
-private let defaultAccent = NSColor(hex: "#4A4A50")!
+private let defaultAccent = NSColor(hex: "#2F62D8")!
 
 /// Borderless, non-activating panel: showing it never steals focus from the
 /// app you are switching away from.
@@ -296,8 +296,7 @@ private final class RowView: NSView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
-        highlight.cornerRadius = 10
-        highlight.cornerCurve = .continuous
+        highlight.cornerRadius = 0
         highlight.isHidden = true
         layer?.addSublayer(highlight)
         icon.imageScaling = .scaleProportionallyUpOrDown
@@ -333,7 +332,8 @@ private final class RowView: NSView {
 
         let dim = (w.minimized || w.hidden) && !selected
         let base = NSColor.white.withAlphaComponent(dim ? 0.5 : (selected ? 1 : 0.9))
-        let font = NSFont.systemFont(ofSize: 14, weight: selected ? .semibold : .regular)
+        // Same weight selected or not: a weight change widens the text and reads as a size jump.
+        let font = NSFont.systemFont(ofSize: 14, weight: .regular)
         let s = NSMutableAttributedString(string: w.displayTitle, attributes: [.foregroundColor: base, .font: font])
         // Matched search letters: bright, bold, underlined.
         for r in matchRanges(query, w.displayTitle) {
