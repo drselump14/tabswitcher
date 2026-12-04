@@ -192,7 +192,8 @@ show_hidden: true
 #   search: cmd+s
 #   preview: cmd+p
 #   close_window: cmd+w
-#   quit_app: cmd+q
+#   minimize_window: cmd+m
+#   quit_app: cmd+q             # asks first: press again to quit
 #   open_config: "cmd+,"
 #   switch: [return, enter]
 #   cancel: escape

@@ -102,8 +102,9 @@ final class SwitcherPanel {
         previewPanel.show(image, beside: window.frame, in: sf, size: previewWidth)
     }
 
-    func update(items: [WinItem], selected: Int, searchMode: Bool, pinned: Bool, query: String) {
-        let showHeader = searchMode || pinned
+    func update(items: [WinItem], selected: Int, searchMode: Bool, pinned: Bool, query: String,
+                confirm: String? = nil) {
+        let showHeader = searchMode || pinned || confirm != nil
         let visible = min(items.count, maxRows)
         if selected < top { top = selected }
         if selected >= top + visible { top = selected - visible + 1 }
@@ -119,7 +120,11 @@ final class SwitcherPanel {
         header.isHidden = !showHeader
         if showHeader {
             header.frame = NSRect(x: pad, y: y - headerH + 10, width: listW, height: headerH - 10)
-            header.show(search: searchMode, query: query, accent: accent)
+            if let confirm {
+                header.showConfirm(confirm)
+            } else {
+                header.show(search: searchMode, query: query, accent: accent)
+            }
             y -= headerH
         }
         empty.isHidden = !items.isEmpty
@@ -170,6 +175,23 @@ private final class HeaderView: NSView {
     }
 
     required init?(coder: NSCoder) { fatalError() }
+
+    func showConfirm(_ question: String) {
+        layout()
+        icon.image = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: nil)
+        icon.contentTintColor = NSColor.systemOrange
+        text.attributedStringValue = NSAttributedString(string: question,
+            attributes: [.foregroundColor: NSColor.white, .font: NSFont.systemFont(ofSize: 15, weight: .semibold)])
+        hint.stringValue = "any other key cancels"
+    }
+
+    override func layout() {
+        super.layout()
+        let h = bounds.height
+        icon.frame = NSRect(x: 12, y: (h - 18) / 2, width: 18, height: 18)
+        hint.frame = NSRect(x: bounds.width - 280, y: (h - 16) / 2, width: 266, height: 16)
+        text.frame = NSRect(x: 38, y: (h - 21) / 2, width: bounds.width - 38 - 290, height: 21)
+    }
 
     func show(search: Bool, query: String, accent: NSColor) {
         let h = bounds.height

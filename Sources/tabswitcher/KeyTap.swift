@@ -71,6 +71,13 @@ final class KeyTap {
 
             swallowed.insert(code)
             let search = switcher.searchMode
+            if switcher.pendingQuit != nil {
+                let a = keymap.action(code: code, mods: mods, search: search)
+                if a != .quitApp {
+                    switcher.cancelConfirm()
+                    if a == .cancel { return nil }  // esc only dismisses the question
+                }
+            }
             if search && code == backspaceCode {
                 switcher.backspace(word: mods.contains(.alt) || mods.contains(.ctrl))
                 return nil
@@ -99,6 +106,7 @@ final class KeyTap {
         case .search: s.enterSearch()
         case .preview: s.togglePreview()
         case .closeWindow: s.closeSelected()
+        case .minimizeWindow: s.minimizeSelected()
         case .quitApp: s.quitSelectedApp()
         case .openConfig: s.openConfig()
         case .switchTo: s.commit()

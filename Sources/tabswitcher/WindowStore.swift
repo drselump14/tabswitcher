@@ -116,6 +116,15 @@ final class WindowStore {
         scheduleRefresh(after: 0.5)
     }
 
+    func minimize(_ w: WinItem) {
+        if var it = items[w.id] { it.minimized = true; items[w.id] = it }
+        let ax = w.ax
+        scanQueue.async {
+            AXUIElementSetAttributeValue(ax, kAXMinimizedAttribute as CFString, kCFBooleanTrue)
+        }
+        scheduleRefresh(after: 0.5)
+    }
+
     func quit(pid: pid_t) {
         quitPIDs[pid] = Date()
         forget { $0.pid == pid }

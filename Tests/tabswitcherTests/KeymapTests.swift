@@ -20,6 +20,9 @@ final class KeymapTests: XCTestCase {
         XCTAssertEqual(act("cmd+p"), .preview)
         XCTAssertEqual(act("p"), .preview)
         XCTAssertEqual(act("cmd+,"), .openConfig)
+        XCTAssertEqual(act("cmd+m"), .minimizeWindow)
+        XCTAssertEqual(act("m"), .minimizeWindow)   // pinned
+        XCTAssertEqual(act("cmd+q"), .quitApp)
         XCTAssertEqual(act("escape"), .cancel)
         XCTAssertEqual(act("cmd+return"), .switchTo)
         XCTAssertNil(act("cmd+x"))
@@ -38,6 +41,8 @@ final class KeymapTests: XCTestCase {
         XCTAssertEqual(act("down", search: true), .next)
         XCTAssertEqual(act("return", search: true), .switchTo)
         XCTAssertNil(act("cmd+v", search: true))
+        XCTAssertNil(act("m", search: true))           // typed into the query
+        XCTAssertEqual(act("cmd+m", search: true), .minimizeWindow)
     }
 
     func testParseOverrides() throws {

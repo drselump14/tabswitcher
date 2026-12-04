@@ -71,6 +71,7 @@ struct KeySpec: Hashable, CustomStringConvertible {
 enum KeyAction: String, CaseIterable {
     case next, prev, pin, search, preview
     case closeWindow = "close_window"
+    case minimizeWindow = "minimize_window"
     case quitApp = "quit_app"
     case openConfig = "open_config"
     case switchTo = "switch"
@@ -88,6 +89,7 @@ struct Keymap {
         .search: ["cmd+s"],
         .preview: ["cmd+p"],
         .closeWindow: ["cmd+w"],
+        .minimizeWindow: ["cmd+m"],
         .quitApp: ["cmd+q"],
         .openConfig: ["cmd+,"],
         .switchTo: ["return", "enter"],

@@ -18,6 +18,8 @@ final class Switcher {
     /// Starts from config `preview`; cmd+p flips it until the config file changes.
     private var previewOn = false
     private var seenConfigVersion = -1
+    /// quit_app pressed once: the app (pid) waiting for a second press.
+    private(set) var pendingQuit: pid_t?
 
     init(store: WindowStore, configStore: ConfigStore) {
         self.store = store
@@ -42,6 +44,7 @@ final class Switcher {
         active = true
         searchMode = false
         pinned = false
+        pendingQuit = nil
         query = ""
         filtered = all
         selected = filtered.count > 1 ? (reverse ? filtered.count - 1 : 1) : 0
@@ -74,12 +77,42 @@ final class Switcher {
         drop { $0.id == w.id }
     }
 
-    /// cmd+q: quit the selected window's app; the switcher stays open.
+    /// cmd+m: minimize the selected window; the switcher stays open.
+    func minimizeSelected() {
+        guard active, filtered.indices.contains(selected) else { return }
+        let w = filtered[selected]
+        store.minimize(w)
+        if configStore.config.showMinimized {
+            for i in all.indices where all[i].id == w.id { all[i].minimized = true }
+            for i in filtered.indices where filtered[i].id == w.id { filtered[i].minimized = true }
+            render()
+        } else {
+            drop { $0.id == w.id }
+        }
+    }
+
+    /// cmd+q: asks first; pressed again on the same app, quits it. The
+    /// switcher stays open.
     func quitSelectedApp() {
         guard active, filtered.indices.contains(selected) else { return }
         let w = filtered[selected]
+        guard pendingQuit == w.pid else {
+            pendingQuit = w.pid
+            render()
+            return
+        }
+        pendingQuit = nil
         store.quit(pid: w.pid)
         drop { $0.pid == w.pid }
+    }
+
+    /// Drops a pending quit confirmation; true if there was one.
+    @discardableResult
+    func cancelConfirm() -> Bool {
+        guard pendingQuit != nil else { return false }
+        pendingQuit = nil
+        render()
+        return true
     }
 
     private func drop(_ gone: (WinItem) -> Bool) {
@@ -150,6 +183,7 @@ final class Switcher {
         active = false
         searchMode = false
         pinned = false
+        pendingQuit = nil
         panel.dismiss()
         preview.end()
     }
@@ -180,7 +214,13 @@ final class Switcher {
     }
 
     private func render() {
-        panel.update(items: filtered, selected: selected, searchMode: searchMode, pinned: pinned, query: query)
+        var confirm: String?
+        if let pid = pendingQuit, let w = all.first(where: { $0.pid == pid }) {
+            let key = configStore.config.keys.bindings[.quitApp]?.first?.description ?? "quit_app"
+            confirm = "Quit \(w.appName)?  \(key) again"
+        }
+        panel.update(items: filtered, selected: selected, searchMode: searchMode, pinned: pinned, query: query,
+                     confirm: confirm)
         if previewOn {
             let item = filtered.indices.contains(selected) ? filtered[selected] : nil
             preview.request(item?.id) { [weak self] image in
