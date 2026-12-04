@@ -26,6 +26,8 @@ Vertical, keyboard-driven window switcher for macOS (a Contexts-style clone).
 
 Clicking a row also switches.
 
+kitty windows are titled by what runs in their active tab instead of kitty's own (often fixed) window title: a Claude session's title (see below), a tmux pane's title or command, or the program. The right side reads `kitty · <folder>`, plus `· working` while Claude is busy. Same kitty remote-control setup as the Claude list.
+
 ## Claude sessions (`alt+tab`)
 
 Lists only Claude Code sessions running in kitty, directly or inside tmux. Each row shows a title and, on the right, the folder (`· working` while Claude is busy). The title is your `/rename` name if you set one, otherwise your latest message in that session (slash commands and one- or two-word replies like `gc` are skipped), so it follows the topic. Both come from Claude Code's own files (`~/.claude*/sessions/<pid>.json` and the end of the session transcript); nothing is generated. Switching raises the kitty OS window and focuses the right kitty tab. All keys work as in the window list, with `alt` held instead of `cmd`.

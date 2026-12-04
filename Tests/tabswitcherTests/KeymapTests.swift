@@ -102,6 +102,14 @@ final class ClaudeModeTests: XCTestCase {
 }
 
 final class SessionFilesTests: XCTestCase {
+    func testPaneTitle() {
+        XCTAssertEqual(ClaudeScanner.paneTitle(title: "", command: "nvim"), "nvim")
+        XCTAssertEqual(ClaudeScanner.paneTitle(title: "mac.local", command: "zsh"), "zsh")
+        XCTAssertEqual(ClaudeScanner.paneTitle(title: "build logs", command: "zsh"), "build logs")
+        XCTAssertEqual(ClaudeScanner.folderName(NSHomeDirectory()), "~")
+        XCTAssertEqual(ClaudeScanner.folderName("/a/b/mailsync"), "mailsync")
+    }
+
     func testProjectDirName() {
         XCTAssertEqual(SessionFiles.projectDirName("/Users/dr_selump14/repos/my-project/mailsync"),
                        "-Users-dr-selump14-repos-my-project-mailsync")
@@ -112,6 +120,8 @@ final class SessionFilesTests: XCTestCase {
                        "on tabswitcher add confirmation when quit app")
         XCTAssertNil(SessionFiles.cleanPrompt("gc"))
         XCTAssertNil(SessionFiles.cleanPrompt("nice .. gc"))
+        XCTAssertNil(SessionFiles.cleanPrompt("i see.. thanks"))
+        XCTAssertEqual(SessionFiles.cleanPrompt("fix sidebar default"), "fix sidebar default")
         XCTAssertNil(SessionFiles.cleanPrompt("/rename foo bar baz"))
         XCTAssertEqual(SessionFiles.cleanPrompt("<pasted_content id=\"1\">secret\nstuff</pasted_content> fix the auth bug please\nmore"),
                        "fix the auth bug please")

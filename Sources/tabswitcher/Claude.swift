@@ -15,62 +15,91 @@ struct ClaudeSession: Equatable {
     var folder: String { cwd.isEmpty ? "claude" : (cwd as NSString).lastPathComponent }
 }
 
-/// Finds running Claude sessions by asking every kitty instance (remote
-/// control socket) what runs in its windows. A window running a tmux client
-/// is looked up on that tmux server: Claude sets the pane title to its
-/// session title, prefixed with ✳ when idle or a spinner while working.
+/// What to show for a kitty OS window in the window list: its active
+/// tab's session title (or program) and folder.
+struct KittyLabel: Equatable {
+    let title: String
+    let folder: String
+    let busy: Bool
+}
+
+struct KittyScan: Equatable {
+    var sessions: [ClaudeSession] = []
+    var labels: [CGWindowID: KittyLabel] = [:]
+}
+
+/// Asks every kitty instance (remote control socket) what runs in its
+/// windows. A window running a tmux client is looked up on that tmux
+/// server. Claude sessions are titled from Claude's own files (SessionFiles).
 enum ClaudeScanner {
     static let defaultSockets = ["/tmp/mykitty*", "/tmp/kitty*"]
 
     /// Blocking; call off the main thread.
-    static func scan(socketGlobs: [String]) -> [ClaudeSession] {
-        guard let kitty = kittyPath() else { return [] }
+    static func scan(socketGlobs: [String]) -> KittyScan {
+        guard let kitty = kittyPath() else { return KittyScan() }
         let sockets = socketGlobs.flatMap(expandGlob).filter(isSocket)
-        var out: [[ClaudeSession]] = Array(repeating: [], count: sockets.count)
+        var parts = Array(repeating: KittyScan(), count: sockets.count)
         let lock = NSLock()
         DispatchQueue.concurrentPerform(iterations: sockets.count) { i in
             let found = scanKitty(kitty: kitty, socket: sockets[i])
             lock.lock()
-            out[i] = found
+            parts[i] = found
             lock.unlock()
         }
-        return out.flatMap { $0 }
+        var out = KittyScan()
+        for p in parts {
+            out.sessions += p.sessions
+            out.labels.merge(p.labels) { a, _ in a }
+        }
+        return out
     }
 
-    private static func scanKitty(kitty: String, socket: String) -> [ClaudeSession] {
+    private static func scanKitty(kitty: String, socket: String) -> KittyScan {
         guard let data = run(kitty, ["@", "--to", "unix:" + socket, "ls"], timeout: 1.5),
-              let osWindows = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return [] }
-        var found: [ClaudeSession] = []
+              let osWindows = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { return KittyScan() }
+        var out = KittyScan()
         for os in osWindows {
             guard let pwid = os["platform_window_id"] as? Int else { continue }
+            let wid = CGWindowID(pwid)
             for tab in os["tabs"] as? [[String: Any]] ?? [] {
+                let tabActive = tab["is_active"] as? Bool ?? false
                 for win in tab["windows"] as? [[String: Any]] ?? [] {
                     guard let kid = win["id"] as? Int else { continue }
-                    let procs = win["foreground_processes"] as? [[String: Any]] ?? []
-                    let kittyTitle = win["title"] as? String ?? ""
-                    if let s = session(procs: procs, kittyTitle: kittyTitle) {
-                        found.append(ClaudeSession(windowID: CGWindowID(pwid), kittySocket: socket, kittyWindowID: kid,
-                                                   title: s.title, cwd: s.cwd, busy: s.busy))
+                    let d = describeWindow(win)
+                    if d.claude {
+                        out.sessions.append(ClaudeSession(windowID: wid, kittySocket: socket, kittyWindowID: kid,
+                                                          title: d.title, cwd: d.cwd, busy: d.busy))
+                    }
+                    if tabActive && (win["is_active"] as? Bool ?? false) || out.labels[wid] == nil {
+                        out.labels[wid] = KittyLabel(title: d.title, folder: folderName(d.cwd), busy: d.busy)
                     }
                 }
             }
         }
-        return found
+        return out
     }
 
-    private static func session(procs: [[String: Any]], kittyTitle: String) -> (title: String, cwd: String, busy: Bool)? {
+    private struct WindowDesc {
+        var title: String, cwd: String, busy: Bool, claude: Bool
+    }
+
+    private static func describeWindow(_ win: [String: Any]) -> WindowDesc {
+        let procs = win["foreground_processes"] as? [[String: Any]] ?? []
+        let kittyTitle = win["title"] as? String ?? ""
+        var cwd = win["cwd"] as? String ?? ""
         for p in procs {
             let cmd = p["cmdline"] as? [String] ?? []
-            let cwd = p["cwd"] as? String ?? ""
+            if let c = p["cwd"] as? String, !c.isEmpty { cwd = c }
             guard let exe = cmd.first.map({ ($0 as NSString).lastPathComponent }) else { continue }
             if exe == "claude" {
-                return describe(pid: p["pid"] as? Int, terminalTitle: kittyTitle, cwd: cwd)
+                let s = describe(pid: p["pid"] as? Int, terminalTitle: kittyTitle, cwd: cwd)
+                return WindowDesc(title: s.title, cwd: s.cwd, busy: s.busy, claude: true)
             }
-            if exe == "tmux", let pane = claudePane(tmuxArgs: cmd) {
+            if exe == "tmux", let pane = tmuxPane(tmuxArgs: cmd) {
                 return pane
             }
         }
-        return nil
+        return WindowDesc(title: kittyTitle, cwd: cwd, busy: false, claude: false)
     }
 
     /// Title and state from Claude's own files, else the terminal title:
@@ -84,25 +113,45 @@ enum ClaudeScanner {
         return (fallback, dir, info.busy)
     }
 
-    /// The first Claude pane on the tmux server the client talks to.
-    private static func claudePane(tmuxArgs: [String]) -> (title: String, cwd: String, busy: Bool)? {
+    /// The Claude pane on the tmux server the client talks to, else its
+    /// active pane (pane title, or the running command).
+    private static func tmuxPane(tmuxArgs: [String]) -> WindowDesc? {
         guard let tmux = tmuxPath() else { return nil }
         var server: [String] = []
         for (i, a) in tmuxArgs.enumerated() where (a == "-L" || a == "-S") && i + 1 < tmuxArgs.count {
             server = [a, tmuxArgs[i + 1]]
             break
         }
-        let fmt = "#{pane_current_command}\t#{pane_title}\t#{pane_current_path}\t#{pane_pid}"
+        let fmt = "#{pane_current_command}\t#{pane_title}\t#{pane_current_path}\t#{pane_pid}\t#{pane_active}#{window_active}"
         guard let data = run(tmux, server + ["list-panes", "-a", "-F", fmt], timeout: 1.0),
               let text = String(data: data, encoding: .utf8) else { return nil }
+        var active: WindowDesc?
         for line in text.split(separator: "\n") {
             let f = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
-            guard f.count == 4 else { continue }
+            guard f.count == 5 else { continue }
             if isClaude(command: f[0], title: f[1]) {
-                return describe(pid: Int(f[3]), terminalTitle: f[1], cwd: f[2])
+                let s = describe(pid: Int(f[3]), terminalTitle: f[1], cwd: f[2])
+                return WindowDesc(title: s.title, cwd: s.cwd, busy: s.busy, claude: true)
+            }
+            if active == nil || f[4] == "11" {
+                active = WindowDesc(title: paneTitle(title: f[1], command: f[0]), cwd: f[2], busy: false, claude: false)
             }
         }
-        return nil
+        return active
+    }
+
+    /// tmux's default pane title is the host name; show the command then.
+    static func paneTitle(title: String, command: String) -> String {
+        let host = ProcessInfo.processInfo.hostName
+        let short = host.split(separator: ".").first.map(String.init) ?? host
+        if title.isEmpty || title == host || title == short || title.hasSuffix(".local") { return command }
+        return title
+    }
+
+    static func folderName(_ cwd: String) -> String {
+        if cwd.isEmpty { return "" }
+        if cwd == NSHomeDirectory() { return "~" }
+        return (cwd as NSString).lastPathComponent
     }
 
     /// Claude shows up as "claude" or as its version ("2.1.336").
@@ -277,7 +326,7 @@ enum SessionFiles {
         }
         s = s.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
         s = s.trimmingCharacters(in: .whitespaces)
-        let words = s.split(separator: " ").filter { $0.contains(where: \.isLetter) }
+        let words = s.split(separator: " ").filter { $0.filter(\.isLetter).count >= 2 }
         if s.hasPrefix("/") || words.count < 3 { return nil }
         return s
     }

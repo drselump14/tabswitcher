@@ -2,6 +2,8 @@ import AppKit
 
 enum SwitcherMode { case windows, claude }
 
+private let kittyBundleID = "net.kovidgoyal.kitty"
+
 /// Switcher state machine. Main thread only.
 final class Switcher {
     let store: WindowStore
@@ -14,7 +16,7 @@ final class Switcher {
     /// Modifiers held to open this time; releasing them switches.
     private(set) var hold: Mods = .cmd
     /// Last scan, shown at once on the next open while a new scan runs.
-    private var claudeSessions: [ClaudeSession] = []
+    private var kitty = KittyScan()
     private var claudeScanning = false
     private(set) var searchMode = false
     /// cmd+p: stay open after cmd is released; keys then work without cmd.
@@ -50,7 +52,7 @@ final class Switcher {
             previewOn = configStore.config.preview
         }
         let cfg = configStore.config
-        all = mode == .claude ? claudeItems() : store.ordered(cfg)
+        all = items()
         active = true
         searchMode = false
         pinned = false
@@ -58,7 +60,7 @@ final class Switcher {
         query = ""
         filtered = all
         selected = filtered.count > 1 ? (reverse ? filtered.count - 1 : 1) : 0
-        if mode == .claude { scanClaude() }
+        if mode == .claude || all.contains(where: { $0.bundleID == kittyBundleID }) { scanKitty() }
         panel.present(maxRows: cfg.maxRows, preview: previewOn, previewWidth: cfg.previewWidth,
                       previewOpacity: cfg.previewOpacity, listOpacity: cfg.listOpacity,
                       accent: cfg.accentColor, background: cfg.backgroundColor)
@@ -74,11 +76,29 @@ final class Switcher {
 
     private func reload() {
         let keep = filtered.indices.contains(selected) ? filtered[selected].id : nil
-        all = mode == .claude ? claudeItems() : store.ordered(configStore.config)
+        all = items()
         applyFilter(keepSelection: keep)
     }
 
-    private func scanClaude() {
+    private func items() -> [WinItem] {
+        mode == .claude ? claudeItems() : labeled(store.ordered(configStore.config))
+    }
+
+    /// kitty windows titled by what runs in their active tab (Claude
+    /// session title, tmux pane, program), folder on the right.
+    private func labeled(_ list: [WinItem]) -> [WinItem] {
+        list.map { w in
+            guard w.bundleID == kittyBundleID, let l = kitty.labels[w.id], !l.title.isEmpty else { return w }
+            var item = w
+            item.title = l.title
+            var right = l.folder.isEmpty ? w.appName : "\(w.appName) \u{00B7} \(l.folder)"
+            if l.busy { right += " \u{00B7} working" }
+            item.appName = right
+            return item
+        }
+    }
+
+    private func scanKitty() {
         guard !claudeScanning else { return }
         claudeScanning = true
         let globs = configStore.config.claudeKittySockets
@@ -87,9 +107,9 @@ final class Switcher {
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.claudeScanning = false
-                let changed = found != self.claudeSessions
-                self.claudeSessions = found
-                if changed, self.active, self.mode == .claude { self.reload() }
+                let changed = found != self.kitty
+                self.kitty = found
+                if changed, self.active { self.reload() }
             }
         }
     }
@@ -98,7 +118,7 @@ final class Switcher {
     /// folder (and "working") on the right.
     private func claudeItems() -> [WinItem] {
         var byWindow: [CGWindowID: [ClaudeSession]] = [:]
-        for s in claudeSessions { byWindow[s.windowID, default: []].append(s) }
+        for s in kitty.sessions { byWindow[s.windowID, default: []].append(s) }
         var out: [WinItem] = []
         for w in store.orderedAll() {
             for s in byWindow[w.id] ?? [] {
@@ -271,7 +291,7 @@ final class Switcher {
             let key = configStore.config.keys.bindings[.quitApp]?.first?.description ?? "quit_app"
             confirm = "Quit \(w.appName)?  \(key) again"
         }
-        let empty = mode == .claude ? (claudeScanning && claudeSessions.isEmpty ? "Looking for Claude sessions…"
+        let empty = mode == .claude ? (claudeScanning && kitty.sessions.isEmpty ? "Looking for Claude sessions…"
                                                                                 : "No Claude sessions") : nil
         panel.update(items: filtered, selected: selected, searchMode: searchMode, pinned: pinned, query: query,
                      confirm: confirm, emptyText: empty)
