@@ -195,7 +195,9 @@ enum ClaudeScanner {
     }
 
     private static func tmuxPath() -> String? {
-        firstExecutable(["/opt/homebrew/bin/tmux", "/usr/local/bin/tmux", "/usr/bin/tmux"])
+        // the nix profile first: tmux moved there from Homebrew
+        firstExecutable([NSHomeDirectory() + "/.nix-profile/bin/tmux", "/run/current-system/sw/bin/tmux",
+                         "/opt/homebrew/bin/tmux", "/usr/local/bin/tmux", "/usr/bin/tmux"])
     }
 
     private static func firstExecutable(_ paths: [String]) -> String? {
