@@ -39,6 +39,8 @@ final class Switcher {
             self?.selected = i
             self?.commit()
         }
+        panel.onHover = { [weak self] i in self?.select(i) }
+        panel.onScroll = { [weak self] d in self?.move(d) }
     }
 
     // MARK: Actions
@@ -135,6 +137,13 @@ final class Switcher {
     func move(_ delta: Int) {
         guard active, !filtered.isEmpty else { return }
         selected = (selected + delta + filtered.count) % filtered.count
+        render()
+    }
+
+    /// Mouse hover: select row i without switching.
+    func select(_ i: Int) {
+        guard active, filtered.indices.contains(i), i != selected else { return }
+        selected = i
         render()
     }
 

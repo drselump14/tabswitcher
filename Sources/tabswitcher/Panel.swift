@@ -14,6 +14,10 @@ private let defaultAccent = NSColor(hex: "#2F62D8")!
 /// app you are switching away from.
 final class SwitcherPanel {
     var onClick: ((Int) -> Void)?
+    /// Mouse moved onto row i.
+    var onHover: ((Int) -> Void)?
+    /// Scroll wheel: +1 down the list, -1 up.
+    var onScroll: ((Int) -> Void)?
 
     private let window: NSPanel
     private let container = NSView()
@@ -28,6 +32,10 @@ final class SwitcherPanel {
     private var accent: NSColor = defaultAccent
     private var top = 0
     private var screen: NSScreen?
+    /// Cursor position last acted on: hover only selects after a real move, so
+    /// a parked cursor never fights the keyboard as rows shift under it.
+    private var lastMouse = NSPoint.zero
+    private var scrollAccum: CGFloat = 0
 
     init() {
         window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: listW, height: 200),
@@ -72,6 +80,8 @@ final class SwitcherPanel {
         top = 0
         previewPanel.clear()
         let mouse = NSEvent.mouseLocation
+        lastMouse = mouse
+        scrollAccum = 0
         screen = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main
         while rows.count < maxRows {
             let r = RowView()
@@ -79,12 +89,34 @@ final class SwitcherPanel {
                 guard let self, let r else { return }
                 self.onClick?(r.index)
             }
+            r.onHover = { [weak self, weak r] in
+                guard let self, let r else { return }
+                let m = NSEvent.mouseLocation
+                guard m != self.lastMouse else { return }
+                self.lastMouse = m
+                self.onHover?(r.index)
+            }
+            r.onScroll = { [weak self] e in self?.scrolled(e) }
             container.addSubview(r)
             rows.append(r)
         }
     }
 
     var windowNumber: Int { window.windowNumber }
+
+    /// Wheel: one row per notch. Trackpad: one row per 24pt of travel.
+    private func scrolled(_ e: NSEvent) {
+        if !e.hasPreciseScrollingDeltas {
+            if e.scrollingDeltaY != 0 { onScroll?(e.scrollingDeltaY < 0 ? 1 : -1) }
+            return
+        }
+        if e.phase == .began { scrollAccum = 0 }
+        scrollAccum += e.scrollingDeltaY
+        while abs(scrollAccum) >= 24 {
+            onScroll?(scrollAccum < 0 ? 1 : -1)
+            scrollAccum += scrollAccum < 0 ? 24 : -24
+        }
+    }
 
     func setPreviewEnabled(_ on: Bool) {
         showPreview = on
@@ -288,6 +320,8 @@ private final class PreviewPanel {
 private final class RowView: NSView {
     var index = 0
     var onClick: (() -> Void)?
+    var onHover: (() -> Void)?
+    var onScroll: ((NSEvent) -> Void)?
     private let highlight = CALayer()
     private let icon = NSImageView()
     private let title = NSTextField(labelWithString: "")
@@ -351,6 +385,20 @@ private final class RowView: NSView {
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseDown(with event: NSEvent) { onClick?() }
+
+    // activeAlways: the panel is never key (non-activating), so tracking must
+    // not depend on key status.
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited,
+                                                                .activeAlways, .inVisibleRect],
+                                       owner: self))
+    }
+
+    override func mouseEntered(with event: NSEvent) { onHover?() }
+    override func mouseMoved(with event: NSEvent) { onHover?() }
+    override func scrollWheel(with event: NSEvent) { onScroll?(event) }
 }
 
 /// UTF-16 ranges in `title` to highlight for a search query: each term as a
