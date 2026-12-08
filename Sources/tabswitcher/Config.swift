@@ -195,11 +195,11 @@ show_hidden: true
 # keys:
 #   activate: cmd+tab            # +shift opens from the bottom
 #   claude_activate: alt+tab     # only Claude Code sessions (kitty); [] = off
-#   next: [cmd+tab, cmd+j, down, ctrl+n, ctrl+j]
-#   prev: [cmd+shift+tab, cmd+k, "cmd+`", up, ctrl+p, ctrl+k]
+#   next: [cmd+tab, cmd+j, cmd+n, down, ctrl+n, ctrl+j]
+#   prev: [cmd+shift+tab, cmd+k, cmd+p, "cmd+`", up, ctrl+p, ctrl+k]
 #   pin: cmd+i
 #   search: cmd+s
-#   preview: cmd+p
+#   preview: cmd+v
 #   close_window: cmd+w
 #   minimize_window: cmd+m
 #   quit_app: cmd+q             # asks first: press again to quit

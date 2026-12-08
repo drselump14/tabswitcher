@@ -12,13 +12,16 @@ final class KeymapTests: XCTestCase {
     func testListModeIgnoresHoldModifier() {
         XCTAssertEqual(act("cmd+j"), .next)
         XCTAssertEqual(act("j"), .next)          // pinned, cmd released
-        XCTAssertNil(act("cmd+n"))
+        XCTAssertEqual(act("cmd+n"), .next)
+        XCTAssertEqual(act("n"), .next)
         XCTAssertEqual(act("cmd+tab"), .next)
         XCTAssertEqual(act("cmd+shift+tab"), .prev)
         XCTAssertEqual(act("cmd+k"), .prev)
+        XCTAssertEqual(act("cmd+p"), .prev)
+        XCTAssertEqual(act("p"), .prev)
         XCTAssertEqual(act("cmd+i"), .pin)
-        XCTAssertEqual(act("cmd+p"), .preview)
-        XCTAssertEqual(act("p"), .preview)
+        XCTAssertEqual(act("cmd+v"), .preview)
+        XCTAssertEqual(act("v"), .preview)
         XCTAssertEqual(act("cmd+,"), .openConfig)
         XCTAssertEqual(act("cmd+m"), .minimizeWindow)
         XCTAssertEqual(act("m"), .minimizeWindow)   // pinned
@@ -32,15 +35,18 @@ final class KeymapTests: XCTestCase {
         XCTAssertNil(act("n", search: true))       // typed into the query
         XCTAssertNil(act("s", search: true))
         XCTAssertEqual(act("cmd+j", search: true), .next)
+        XCTAssertEqual(act("cmd+n", search: true), .next)
         XCTAssertEqual(act("ctrl+n", search: true), .next)
+        XCTAssertEqual(act("cmd+p", search: true), .prev)
         XCTAssertEqual(act("ctrl+k", search: true), .prev)
-        XCTAssertEqual(act("cmd+p", search: true), .preview)
+        XCTAssertEqual(act("cmd+v", search: true), .preview)
         XCTAssertNil(act("p", search: true))
+        XCTAssertNil(act("v", search: true))
         XCTAssertEqual(act("tab", search: true), .next)
         XCTAssertEqual(act("shift+tab", search: true), .prev)
         XCTAssertEqual(act("down", search: true), .next)
         XCTAssertEqual(act("return", search: true), .switchTo)
-        XCTAssertNil(act("cmd+v", search: true))
+        XCTAssertNil(act("cmd+x", search: true))
         XCTAssertNil(act("m", search: true))           // typed into the query
         XCTAssertEqual(act("cmd+m", search: true), .minimizeWindow)
     }

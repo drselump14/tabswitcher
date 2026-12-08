@@ -25,7 +25,7 @@ final class Switcher {
     private var all: [WinItem] = []
     private var filtered: [WinItem] = []
     private var selected = 0
-    /// Starts from config `preview`; cmd+p flips it until the config file changes.
+    /// Starts from config `preview`; cmd+v flips it until the config file changes.
     private var previewOn = false
     private var seenConfigVersion = -1
     /// quit_app pressed once: the app (pid) waiting for a second press.

@@ -8,19 +8,19 @@ Vertical, keyboard-driven window switcher for macOS (a Contexts-style clone).
 |---|---|---|
 | — | `cmd+tab` (`cmd+shift+tab`) | open, select previous window (last window) |
 | — | `alt+tab` (`alt+shift+tab`) | same, but only running Claude Code sessions (see below); hold `alt` instead of `cmd` |
-| hold `cmd` | `tab` / `j` / `↓` | next |
-| hold `cmd` | `shift+tab` / `k` / `↑` / `` ` `` | previous |
+| hold `cmd` | `tab` / `j` / `n` / `↓` | next |
+| hold `cmd` | `shift+tab` / `k` / `p` / `↑` / `` ` `` | previous |
 | hold `cmd` | `i` | pin: stays open after releasing `cmd`; same keys work without `cmd` (`i` again unpins) |
 | hold `cmd` / search | `cmd+,` | open config.yaml |
 | hold `cmd` | `s` | search mode |
-| hold `cmd` / search | `cmd+p` | toggle preview (until `preview:` in the config changes) |
+| hold `cmd` / search | `cmd+v` | toggle preview (until `preview:` in the config changes) |
 | hold `cmd` / search | `cmd+w` | close selected window (switcher stays open) |
 | hold `cmd` / search | `cmd+m` | minimize selected window (switcher stays open) |
 | hold `cmd` / search | `cmd+q` | quit selected window's app: asks first, `cmd+q` again quits, any other key cancels (switcher stays open) |
 | hold `cmd` | release `cmd`, `return` | switch |
 | any | `esc` | cancel |
 | search | type | fuzzy filter (app name + title, space-separated terms) |
-| search | `cmd`/`ctrl` + `j`/`k`, `ctrl` + `n`/`p`, `↑`/`↓`, `tab` | move |
+| search | `cmd`/`ctrl` + `j`/`k`/`n`/`p`, `↑`/`↓`, `tab` | move |
 | search | `return` | switch |
 | search | `backspace` (`opt`/`ctrl` = word) | delete |
 
@@ -66,11 +66,11 @@ disables it. `tabswitcher --keys` prints the effective bindings.
 keys:
   activate: cmd+tab            # +shift opens from the bottom; releasing cmd switches
   claude_activate: alt+tab     # Claude sessions only; [] = off
-  next: [cmd+tab, cmd+j, down, ctrl+n, ctrl+j]
-  prev: [cmd+shift+tab, cmd+k, "cmd+`", up, ctrl+p, ctrl+k]
+  next: [cmd+tab, cmd+j, cmd+n, down, ctrl+n, ctrl+j]
+  prev: [cmd+shift+tab, cmd+k, cmd+p, "cmd+`", up, ctrl+p, ctrl+k]
   pin: cmd+i
   search: cmd+s
-  preview: cmd+p
+  preview: cmd+v
   close_window: cmd+w
   minimize_window: cmd+m
   quit_app: cmd+q

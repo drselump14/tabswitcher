@@ -85,11 +85,11 @@ struct Keymap {
     var bindings: [KeyAction: [KeySpec]] = defaultBindings
 
     static let defaultBindings: [KeyAction: [KeySpec]] = [
-        .next: ["cmd+tab", "cmd+j", "down", "ctrl+n", "ctrl+j"],
-        .prev: ["cmd+shift+tab", "cmd+k", "cmd+`", "up", "ctrl+p", "ctrl+k"],
+        .next: ["cmd+tab", "cmd+j", "cmd+n", "down", "ctrl+n", "ctrl+j"],
+        .prev: ["cmd+shift+tab", "cmd+k", "cmd+p", "cmd+`", "up", "ctrl+p", "ctrl+k"],
         .pin: ["cmd+i"],
         .search: ["cmd+s"],
-        .preview: ["cmd+p"],
+        .preview: ["cmd+v"],
         .closeWindow: ["cmd+w"],
         .minimizeWindow: ["cmd+m"],
         .quitApp: ["cmd+q"],
