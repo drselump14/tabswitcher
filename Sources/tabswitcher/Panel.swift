@@ -233,14 +233,13 @@ private final class HeaderView: NSView {
         if search {
             icon.image = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)
             icon.contentTintColor = NSColor.white.withAlphaComponent(0.55)
-            let s = NSMutableAttributedString()
+            // Cursor sits where typing goes: before the placeholder, after the query.
+            let s = NSMutableAttributedString(string: query, attributes: [.foregroundColor: NSColor.white])
+            s.append(NSAttributedString(string: "\u{258F}", attributes: [.foregroundColor: NSColor.white.withAlphaComponent(0.8)]))
             if query.isEmpty {
                 s.append(NSAttributedString(string: "Search windows",
                     attributes: [.foregroundColor: NSColor.white.withAlphaComponent(0.35)]))
-            } else {
-                s.append(NSAttributedString(string: query, attributes: [.foregroundColor: NSColor.white]))
             }
-            s.append(NSAttributedString(string: "\u{258F}", attributes: [.foregroundColor: NSColor.white.withAlphaComponent(0.8)]))
             text.attributedStringValue = s
             hint.stringValue = "return switch \u{00B7} esc cancel"
         } else {
