@@ -86,16 +86,24 @@ final class Switcher {
         mode == .claude ? claudeItems() : labeled(store.ordered(configStore.config))
     }
 
-    /// kitty windows titled by what runs in their active tab (Claude
-    /// session title, tmux pane, program), folder on the right.
+    /// kitty windows titled by what runs in their active tab (Claude/agy
+    /// session title, tmux pane, program, or custom user_vars), folder on the right.
     private func labeled(_ list: [WinItem]) -> [WinItem] {
         list.map { w in
-            guard w.bundleID == kittyBundleID, let l = kitty.labels[w.id], !l.title.isEmpty else { return w }
+            guard w.bundleID == kittyBundleID, let l = kitty.labels[w.id] else { return w }
             var item = w
-            item.title = l.title
-            var right = l.folder.isEmpty ? w.appName : "\(w.appName) \u{00B7} \(l.folder)"
-            if l.busy { right += " \u{00B7} working" }
-            item.appName = right
+            if !l.title.isEmpty { item.title = l.title }
+            if let custom = l.customSubtitle, !custom.isEmpty {
+                item.appName = l.busy ? "\(custom) \u{00B7} working" : custom
+            } else {
+                let prefix = l.tag.isEmpty ? w.appName : l.tag
+                var right = l.folder.isEmpty ? prefix : "\(prefix) \u{00B7} \(l.folder)"
+                if l.busy { right += " \u{00B7} working" }
+                item.appName = right
+            }
+            if let icon = BadgeIcon.resolve(customIcon: l.customIcon, tag: l.tag, badgeColor: l.badgeColor) {
+                item.icon = icon
+            }
             return item
         }
     }
@@ -116,8 +124,8 @@ final class Switcher {
         }
     }
 
-    /// Claude sessions as list rows, in window MRU order: session title,
-    /// folder (and "working") on the right.
+    /// Claude/agy sessions as list rows, in window MRU order: session title,
+    /// tag + folder (and "working") on the right, and custom badge icon.
     private func claudeItems() -> [WinItem] {
         var byWindow: [CGWindowID: [ClaudeSession]] = [:]
         for s in kitty.sessions { byWindow[s.windowID, default: []].append(s) }
@@ -126,7 +134,16 @@ final class Switcher {
             for s in byWindow[w.id] ?? [] {
                 var item = w
                 item.title = s.title
-                item.appName = s.busy ? "\(s.folder) \u{00B7} working" : s.folder
+                if let custom = s.customSubtitle, !custom.isEmpty {
+                    item.appName = s.busy ? "\(custom) \u{00B7} working" : custom
+                } else {
+                    var right = s.tag.isEmpty ? s.folder : "\(s.tag) \u{00B7} \(s.folder)"
+                    if s.busy { right += " \u{00B7} working" }
+                    item.appName = right
+                }
+                if let icon = BadgeIcon.resolve(customIcon: s.customIcon, tag: s.tag, badgeColor: s.badgeColor) {
+                    item.icon = icon
+                }
                 item.onFocus = { ClaudeScanner.focusKittyWindow(s) }
                 out.append(item)
             }

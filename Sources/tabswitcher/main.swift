@@ -84,10 +84,12 @@ if CommandLine.arguments.contains("--claude") {
     let scan = ClaudeScanner.scan(socketGlobs: cfg.claudeKittySockets)
     let found = scan.sessions
     for (id, l) in scan.labels.sorted(by: { $0.key < $1.key }) {
-        print("window \(id)\t\(l.title)\t\(l.folder)")
+        let tag = l.tag.isEmpty ? "" : "[\(l.tag)] "
+        print("window \(id)\t\(tag)\(l.title)\t\(l.folder)")
     }
     for s in found {
-        print("\(s.windowID)\t\(s.busy ? "working" : "idle")\t\(s.folder)\t\(s.title)\t(kitty \(s.kittySocket) #\(s.kittyWindowID))")
+        let tag = s.tag.isEmpty ? "" : "[\(s.tag)] "
+        print("\(s.windowID)\t\(s.busy ? "working" : "idle")\t\(tag)\(s.folder)\t\(s.title)\t(kitty \(s.kittySocket) #\(s.kittyWindowID))")
     }
     print("-- \(found.count) sessions, \(Int(Date().timeIntervalSince(t0) * 1000)) ms")
     exit(0)

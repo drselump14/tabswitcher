@@ -28,11 +28,36 @@ Clicking a row also switches.
 
 kitty windows are titled by what runs in their active tab instead of kitty's own (often fixed) window title: a Claude session's title (see below), a tmux pane's title or command, or the program. The right side reads `kitty · <folder>`, plus `· working` while Claude is busy. Same kitty remote-control setup as the Claude list.
 
-## Claude sessions (`alt+tab`)
+## Claude & Antigravity sessions (`alt+tab`)
 
-Lists only Claude Code sessions running in kitty, directly or inside tmux. Each row shows a title and, on the right, the folder (`· working` while Claude is busy). The title is your `/rename` name if you set one, otherwise your latest message in that session (slash commands and one- or two-word replies like `gc` are skipped), so it follows the topic. Both come from Claude Code's own files (`~/.claude*/sessions/<pid>.json` and the end of the session transcript); nothing is generated. Switching raises the kitty OS window and focuses the right kitty tab. All keys work as in the window list, with `alt` held instead of `cmd`.
+Lists running Claude Code and Antigravity CLI (`agy`) sessions in kitty, directly or inside tmux. Each row shows the session title, a color-coded badge icon + tag (`agy`, `cwk` for `~/.claude-work`, `cpr` for `~/.claude-personal`), the folder on the right, and `· working` while busy. Claude titles come from `/rename` or your latest message (`~/.claude*/sessions/<pid>.json`); `agy` titles come from `~/.gemini/antigravity-cli/conversation_summaries.db` matched via the process's open `presence/<id>.lock` FD. Switching raises the kitty OS window and focuses the right kitty tab. All keys work as in the window list, with `alt` held instead of `cmd`.
 
 kitty needs remote control (`allow_remote_control yes`, `listen_on unix:/tmp/mykitty` in kitty.conf). Every kitty instance's socket matching `claude_kitty_sockets` (default `/tmp/mykitty*`, `/tmp/kitty*`) is asked; a window running a tmux client is looked up on that tmux server. `tabswitcher --claude` prints what it finds. Change the key with `keys.claude_activate` (`[]` turns it off).
+
+## Custom kitty window protocol (`user_vars`)
+
+Any script or TUI inside kitty can customize how its window appears in tabswitcher using kitty `user_vars`:
+
+| User var | Effect |
+|---|---|
+| `tabswitcher_title` | Override the row's main title |
+| `tabswitcher_subtitle` | Override the right-hand label |
+| `tabswitcher_badge` | Short badge icon + label tag: `k8s` or `k8s:#326CE5` |
+| `tabswitcher_icon` | Custom icon: image path (`~/icon.png`), `.app` path, `app:<bundleID>`, SF Symbol (`sf:terminal.fill:#2563EB`), `sketchybar-app-font` (`sbar:whats_app:#25D366`, `sbar:slack:#4A154B`), or Nerd Font (`nf::#25D366`) |
+
+Set via kitty remote control:
+
+```sh
+kitty @ set-user-vars tabswitcher_title="Prod DB" tabswitcher_badge="db:#0D9488"
+```
+
+Or via OSC 1337 escape sequence (works without remote control CLI):
+
+```sh
+printf '\033]1337;SetUserVar=%s=%s\007' tabswitcher_title "$(printf 'Prod DB' | base64)"
+```
+
+Clear a variable by setting it to an empty value (`kitty @ set-user-vars tabswitcher_title=`).
 
 ## Config
 

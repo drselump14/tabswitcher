@@ -2,7 +2,7 @@ import AppKit
 import Darwin
 import SQLite3
 
-/// A Claude Code session running in a kitty window, directly or inside tmux.
+/// A Claude Code or Antigravity CLI session running in a kitty window, directly or inside tmux.
 struct ClaudeSession: Equatable {
     /// The kitty OS window (same id as the window list's CGWindowID).
     let windowID: CGWindowID
@@ -10,18 +10,27 @@ struct ClaudeSession: Equatable {
     let kittyWindowID: Int
     let title: String
     let cwd: String
-    /// Claude is working (its session file says busy).
+    /// Session is working (busy).
     let busy: Bool
+    /// Short badge/label tag: "agy", "cwk", "cpr", or custom `tabswitcher_badge`.
+    let tag: String
+    let badgeColor: String?
+    let customIcon: String?
+    let customSubtitle: String?
 
-    var folder: String { cwd.isEmpty ? "claude" : (cwd as NSString).lastPathComponent }
+    var folder: String { cwd.isEmpty ? (tag.isEmpty ? "claude" : tag) : (cwd as NSString).lastPathComponent }
 }
 
 /// What to show for a kitty OS window in the window list: its active
-/// tab's session title (or program) and folder.
+/// tab's session title (or program), folder, and optional badge/custom overrides.
 struct KittyLabel: Equatable {
     let title: String
     let folder: String
     let busy: Bool
+    let tag: String
+    let badgeColor: String?
+    let customIcon: String?
+    let customSubtitle: String?
 }
 
 struct KittyScan: Equatable {
@@ -66,13 +75,17 @@ enum ClaudeScanner {
                 let tabActive = tab["is_active"] as? Bool ?? false
                 for win in tab["windows"] as? [[String: Any]] ?? [] {
                     guard let kid = win["id"] as? Int else { continue }
-                    let d = describeWindow(win)
+                    let d = applyCustomVars(describeWindow(win), userVars: win["user_vars"] as? [String: String])
                     if d.claude {
                         out.sessions.append(ClaudeSession(windowID: wid, kittySocket: socket, kittyWindowID: kid,
-                                                          title: d.title, cwd: d.cwd, busy: d.busy))
+                                                          title: d.title, cwd: d.cwd, busy: d.busy,
+                                                          tag: d.tag, badgeColor: d.badgeColor,
+                                                          customIcon: d.customIcon, customSubtitle: d.customSubtitle))
                     }
                     if tabActive && (win["is_active"] as? Bool ?? false) || out.labels[wid] == nil {
-                        out.labels[wid] = KittyLabel(title: d.title, folder: folderName(d.cwd), busy: d.busy)
+                        out.labels[wid] = KittyLabel(title: d.title, folder: folderName(d.cwd), busy: d.busy,
+                                                     tag: d.tag, badgeColor: d.badgeColor,
+                                                     customIcon: d.customIcon, customSubtitle: d.customSubtitle)
                     }
                 }
             }
@@ -80,8 +93,31 @@ enum ClaudeScanner {
         return out
     }
 
-    private struct WindowDesc {
-        var title: String, cwd: String, busy: Bool, claude: Bool
+    struct WindowDesc: Equatable {
+        var title: String
+        var cwd: String
+        var busy: Bool
+        var claude: Bool
+        var tag: String = ""
+        var badgeColor: String? = nil
+        var customIcon: String? = nil
+        var customSubtitle: String? = nil
+    }
+
+    /// Applies kitty `user_vars` overrides (`tabswitcher_title`, `tabswitcher_subtitle`,
+    /// `tabswitcher_icon`, `tabswitcher_badge`) on top of the detected window description.
+    static func applyCustomVars(_ desc: WindowDesc, userVars: [String: String]?) -> WindowDesc {
+        guard let vars = userVars, !vars.isEmpty else { return desc }
+        var d = desc
+        if let t = vars["tabswitcher_title"], !t.isEmpty { d.title = t }
+        if let sub = vars["tabswitcher_subtitle"], !sub.isEmpty { d.customSubtitle = sub }
+        if let icon = vars["tabswitcher_icon"], !icon.isEmpty { d.customIcon = icon }
+        if let badge = vars["tabswitcher_badge"], !badge.isEmpty {
+            let parsed = BadgeIcon.parseBadgeSpec(badge)
+            if !parsed.text.isEmpty { d.tag = parsed.text }
+            d.badgeColor = parsed.color
+        }
+        return d
     }
 
     private static func describeWindow(_ win: [String: Any]) -> WindowDesc {
@@ -94,11 +130,11 @@ enum ClaudeScanner {
             guard let exe = cmd.first.map({ ($0 as NSString).lastPathComponent }) else { continue }
             if exe == "claude" {
                 let s = describe(pid: p["pid"] as? Int, terminalTitle: kittyTitle, cwd: cwd)
-                return WindowDesc(title: s.title, cwd: s.cwd, busy: s.busy, claude: true)
+                return WindowDesc(title: s.title, cwd: s.cwd, busy: s.busy, claude: true, tag: s.tag)
             }
             if isAgy(command: exe) {
                 let s = describeAgy(pid: p["pid"] as? Int, cwd: cwd)
-                return WindowDesc(title: s.title, cwd: s.cwd, busy: s.busy, claude: true)
+                return WindowDesc(title: s.title, cwd: s.cwd, busy: s.busy, claude: true, tag: "agy")
             }
             if exe == "tmux", let pane = tmuxPane(tmuxArgs: cmd) {
                 return pane
@@ -109,13 +145,14 @@ enum ClaudeScanner {
 
     /// Title and state from Claude's own files, else the terminal title:
     /// a /rename name, else your latest message in the session.
-    private static func describe(pid: Int?, terminalTitle: String, cwd: String) -> (title: String, cwd: String, busy: Bool) {
+    private static func describe(pid: Int?, terminalTitle: String, cwd: String) -> (title: String, cwd: String, busy: Bool, tag: String) {
         let (fallback, spin) = cleanTitle(terminalTitle)
-        guard let pid, let info = SessionFiles.info(pid: pid) else { return (fallback, cwd, spin) }
+        guard let pid, let info = SessionFiles.info(pid: pid) else { return (fallback, cwd, spin, "") }
         let dir = info.cwd.isEmpty ? cwd : info.cwd
-        if info.nameSource == "user", !info.name.isEmpty { return (info.name, dir, info.busy) }
-        if let p = SessionFiles.lastPrompt(info) { return (p, dir, info.busy) }
-        return (fallback, dir, info.busy)
+        let tag = SessionFiles.profileTag(configDirName: info.configDir.lastPathComponent)
+        if info.nameSource == "user", !info.name.isEmpty { return (info.name, dir, info.busy, tag) }
+        if let p = SessionFiles.lastPrompt(info) { return (p, dir, info.busy, tag) }
+        return (fallback, dir, info.busy, tag)
     }
 
     /// Title and state from Antigravity CLI's own presence lock and
@@ -145,11 +182,11 @@ enum ClaudeScanner {
             guard f.count == 5 else { continue }
             if isClaude(command: f[0], title: f[1]) {
                 let s = describe(pid: Int(f[3]), terminalTitle: f[1], cwd: f[2])
-                return WindowDesc(title: s.title, cwd: s.cwd, busy: s.busy, claude: true)
+                return WindowDesc(title: s.title, cwd: s.cwd, busy: s.busy, claude: true, tag: s.tag)
             }
             if isAgy(command: f[0]) {
                 let s = describeAgy(pid: Int(f[3]), cwd: f[2])
-                return WindowDesc(title: s.title, cwd: s.cwd, busy: s.busy, claude: true)
+                return WindowDesc(title: s.title, cwd: s.cwd, busy: s.busy, claude: true, tag: "agy")
             }
             if active == nil || f[4] == "11" {
                 active = WindowDesc(title: paneTitle(title: f[1], command: f[0]), cwd: f[2], busy: false, claude: false)
@@ -284,6 +321,15 @@ enum SessionFiles {
             .map { home.appendingPathComponent($0) }
     }
 
+    /// Maps Claude config dir name to short profile tag (`cwk`, `cpr`).
+    static func profileTag(configDirName: String) -> String {
+        switch configDirName {
+        case ".claude-work": return "cwk"
+        case ".claude-personal": return "cpr"
+        default: return ""
+        }
+    }
+
     static func info(pid: Int) -> Info? {
         for dir in configDirs() {
             let f = dir.appendingPathComponent("sessions/\(pid).json")
@@ -389,13 +435,15 @@ enum AgySessionFiles {
         return nil
     }
 
+    private static let dbLock = NSLock()
+
     private static func presenceLockID(pid: pid_t, prefix: String) -> String? {
         let bytes = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, nil, 0)
         guard bytes > 0 else { return nil }
         let stride = MemoryLayout<proc_fdinfo>.stride
-        let count = Int(bytes) / stride
+        let count = Int(bytes) / stride + 64
         var fds = [proc_fdinfo](repeating: proc_fdinfo(), count: count)
-        let actual = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, &fds, bytes)
+        let actual = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, &fds, Int32(count * stride))
         guard actual > 0 else { return nil }
         let n = Int(actual) / stride
         for i in 0..<n where fds[i].proc_fdtype == UInt32(PROX_FDTYPE_VNODE) {
@@ -421,23 +469,27 @@ enum AgySessionFiles {
     }
 
     private static func summary(forID id: String) -> Info? {
+        dbLock.lock()
+        defer { dbLock.unlock() }
         let dbPath = baseDir.appendingPathComponent("conversation_summaries.db").path
         var db: OpaquePointer?
         guard sqlite3_open_v2(dbPath, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK, let db else {
             if let db { sqlite3_close(db) }
-            return nil
+            return annotationFallback(forID: id)
         }
         defer { sqlite3_close(db) }
-        sqlite3_busy_timeout(db, 100)
+        sqlite3_busy_timeout(db, 500)
 
         let sql = "SELECT title, preview, status, not_fully_idle, workspace_uris FROM conversation_summaries WHERE conversation_id = ? LIMIT 1"
         var stmt: OpaquePointer?
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else { return nil }
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else {
+            return annotationFallback(forID: id)
+        }
         defer { sqlite3_finalize(stmt) }
 
         let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
         sqlite3_bind_text(stmt, 1, id, -1, SQLITE_TRANSIENT)
-        guard sqlite3_step(stmt) == SQLITE_ROW else { return nil }
+        guard sqlite3_step(stmt) == SQLITE_ROW else { return annotationFallback(forID: id) }
 
         func col(_ i: Int32) -> String {
             sqlite3_column_text(stmt, i).map { String(cString: $0) } ?? ""
@@ -449,6 +501,15 @@ enum AgySessionFiles {
         let cwd = parseWorkspacePath(col(4))
         let busy = status == "CASCADE_RUN_STATUS_RUNNING" || notFullyIdle
         return Info(conversationID: id, title: title, preview: preview, cwd: cwd, busy: busy)
+    }
+
+    private static func annotationFallback(forID id: String) -> Info? {
+        let f = baseDir.appendingPathComponent("annotations/\(id).pbtxt")
+        guard let text = try? String(contentsOf: f, encoding: .utf8),
+              let start = text.range(of: "title:\""),
+              let end = text.range(of: "\"", range: start.upperBound..<text.endIndex) else { return nil }
+        let title = String(text[start.upperBound..<end.lowerBound])
+        return Info(conversationID: id, title: title, preview: "", cwd: "", busy: false)
     }
 
     /// Parses `["file:///Users/..."]` into `/Users/...`.

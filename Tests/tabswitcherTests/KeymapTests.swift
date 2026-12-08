@@ -104,6 +104,9 @@ final class ClaudeModeTests: XCTestCase {
         XCTAssertTrue(ClaudeScanner.isAgy(command: "antigravity"))
         XCTAssertTrue(ClaudeScanner.isAgy(command: "agy"))
         XCTAssertFalse(ClaudeScanner.isAgy(command: "zsh"))
+        XCTAssertEqual(SessionFiles.profileTag(configDirName: ".claude-work"), "cwk")
+        XCTAssertEqual(SessionFiles.profileTag(configDirName: ".claude-personal"), "cpr")
+        XCTAssertEqual(SessionFiles.profileTag(configDirName: ".claude"), "")
         XCTAssertEqual(AgySessionFiles.parseWorkspacePath(#"["file:///Users/me/repos/tabswitcher"]"#),
                        "/Users/me/repos/tabswitcher")
         XCTAssertEqual(AgySessionFiles.parseWorkspacePath("[]"), "")
@@ -111,6 +114,35 @@ final class ClaudeModeTests: XCTestCase {
         XCTAssertTrue(ClaudeScanner.cleanTitle("⠐ Fix sidebar") == ("Fix sidebar", true))
         XCTAssertTrue(ClaudeScanner.cleanTitle("plain") == ("plain", false))
         XCTAssertTrue(ClaudeScanner.cleanTitle("✳") == ("Claude", false))
+    }
+
+    func testKittyCustomVarsProtocol() {
+        let base = ClaudeScanner.WindowDesc(title: "zsh", cwd: "/tmp/app", busy: false, claude: false)
+        let applied = ClaudeScanner.applyCustomVars(base, userVars: [
+            "tabswitcher_title": "Prod Cluster",
+            "tabswitcher_subtitle": "k8s · prod",
+            "tabswitcher_icon": "sf:server.rack:#326CE5",
+            "tabswitcher_badge": "k8s:#326CE5",
+        ])
+        XCTAssertEqual(applied.title, "Prod Cluster")
+        XCTAssertEqual(applied.customSubtitle, "k8s · prod")
+        XCTAssertEqual(applied.customIcon, "sf:server.rack:#326CE5")
+        XCTAssertEqual(applied.tag, "k8s")
+        XCTAssertEqual(applied.badgeColor, "#326CE5")
+
+        let plain = BadgeIcon.parseBadgeSpec("db")
+        XCTAssertEqual(plain.text, "db")
+        XCTAssertNil(plain.color)
+        let nonHex = BadgeIcon.parseBadgeSpec("a:b")
+        XCTAssertEqual(nonHex.text, "a:b")
+        XCTAssertNil(nonHex.color)
+
+        let sbar1 = BadgeIcon.splitIconSpec("whats_app:#25D366")
+        XCTAssertEqual(sbar1.0, "whats_app")
+        XCTAssertNotNil(sbar1.1)
+        let sbar2 = BadgeIcon.splitIconSpec(":whats_app::#25D366")
+        XCTAssertEqual(sbar2.0, ":whats_app:")
+        XCTAssertNotNil(sbar2.1)
     }
 }
 
