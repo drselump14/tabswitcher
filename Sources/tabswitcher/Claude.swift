@@ -281,6 +281,11 @@ enum ClaudeScanner {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: exe)
         p.arguments = args
+        // Launched at login the app has no LANG; tmux then swaps non-ASCII and
+        // tabs in -F output for "_", which breaks the tab-separated parse.
+        var env = ProcessInfo.processInfo.environment
+        env["LC_ALL"] = "en_US.UTF-8"
+        p.environment = env
         let out = Pipe()
         p.standardOutput = out
         p.standardError = FileHandle.nullDevice
