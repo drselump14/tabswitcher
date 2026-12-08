@@ -1,5 +1,6 @@
 import AppKit
 import Darwin
+import SQLite3
 
 /// A Claude Code session running in a kitty window, directly or inside tmux.
 struct ClaudeSession: Equatable {
@@ -95,6 +96,10 @@ enum ClaudeScanner {
                 let s = describe(pid: p["pid"] as? Int, terminalTitle: kittyTitle, cwd: cwd)
                 return WindowDesc(title: s.title, cwd: s.cwd, busy: s.busy, claude: true)
             }
+            if isAgy(command: exe) {
+                let s = describeAgy(pid: p["pid"] as? Int, cwd: cwd)
+                return WindowDesc(title: s.title, cwd: s.cwd, busy: s.busy, claude: true)
+            }
             if exe == "tmux", let pane = tmuxPane(tmuxArgs: cmd) {
                 return pane
             }
@@ -111,6 +116,15 @@ enum ClaudeScanner {
         if info.nameSource == "user", !info.name.isEmpty { return (info.name, dir, info.busy) }
         if let p = SessionFiles.lastPrompt(info) { return (p, dir, info.busy) }
         return (fallback, dir, info.busy)
+    }
+
+    /// Title and state from Antigravity CLI's own presence lock and
+    /// conversation_summaries.db.
+    private static func describeAgy(pid: Int?, cwd: String) -> (title: String, cwd: String, busy: Bool) {
+        guard let pid, let info = AgySessionFiles.info(pid: pid) else { return ("agy", cwd, false) }
+        let dir = info.cwd.isEmpty ? cwd : info.cwd
+        let title = !info.title.isEmpty ? info.title : (!info.preview.isEmpty ? info.preview : "agy")
+        return (title, dir, info.busy)
     }
 
     /// The Claude pane on the tmux server the client talks to, else its
@@ -131,6 +145,10 @@ enum ClaudeScanner {
             guard f.count == 5 else { continue }
             if isClaude(command: f[0], title: f[1]) {
                 let s = describe(pid: Int(f[3]), terminalTitle: f[1], cwd: f[2])
+                return WindowDesc(title: s.title, cwd: s.cwd, busy: s.busy, claude: true)
+            }
+            if isAgy(command: f[0]) {
+                let s = describeAgy(pid: Int(f[3]), cwd: f[2])
                 return WindowDesc(title: s.title, cwd: s.cwd, busy: s.busy, claude: true)
             }
             if active == nil || f[4] == "11" {
@@ -162,6 +180,11 @@ enum ClaudeScanner {
             return true
         }
         return false
+    }
+
+    /// Antigravity CLI shows up as "antigravity" or "agy".
+    static func isAgy(command: String) -> Bool {
+        command == "antigravity" || command == "agy"
     }
 
     /// Strips Claude's status glyph: ✳ = idle, braille spinner = working.
@@ -331,5 +354,109 @@ enum SessionFiles {
         let words = s.split(separator: " ").filter { $0.filter(\.isLetter).count >= 2 }
         if s.hasPrefix("/") || words.count < 3 { return nil }
         return s
+    }
+}
+
+/// Antigravity CLI's own state: each running `antigravity` process holds an
+/// open lock file `~/.gemini/antigravity-cli/presence/<conversation_id>.lock`,
+/// and `~/.gemini/antigravity-cli/conversation_summaries.db` stores the title,
+/// run status, and workspace URI for each conversation.
+enum AgySessionFiles {
+    struct Info {
+        let conversationID: String
+        let title: String
+        let preview: String
+        let cwd: String
+        let busy: Bool
+    }
+
+    static let baseDir = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent(".gemini/antigravity-cli")
+
+    static func info(pid: Int) -> Info? {
+        guard let id = conversationID(forPID: pid_t(pid)) else { return nil }
+        return summary(forID: id)
+    }
+
+    /// Finds the open `presence/<id>.lock` FD on `pid` (or its direct child
+    /// processes when `pid` is a shell running inside tmux).
+    static func conversationID(forPID pid: pid_t) -> String? {
+        let prefix = baseDir.appendingPathComponent("presence").path + "/"
+        if let id = presenceLockID(pid: pid, prefix: prefix) { return id }
+        for child in childPIDs(of: pid) {
+            if let id = presenceLockID(pid: child, prefix: prefix) { return id }
+        }
+        return nil
+    }
+
+    private static func presenceLockID(pid: pid_t, prefix: String) -> String? {
+        let bytes = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, nil, 0)
+        guard bytes > 0 else { return nil }
+        let stride = MemoryLayout<proc_fdinfo>.stride
+        let count = Int(bytes) / stride
+        var fds = [proc_fdinfo](repeating: proc_fdinfo(), count: count)
+        let actual = proc_pidinfo(pid, PROC_PIDLISTFDS, 0, &fds, bytes)
+        guard actual > 0 else { return nil }
+        let n = Int(actual) / stride
+        for i in 0..<n where fds[i].proc_fdtype == UInt32(PROX_FDTYPE_VNODE) {
+            var vnode = vnode_fdinfowithpath()
+            let got = proc_pidfdinfo(pid, fds[i].proc_fd, PROC_PIDFDVNODEPATHINFO,
+                                     &vnode, Int32(MemoryLayout<vnode_fdinfowithpath>.size))
+            guard got > 0 else { continue }
+            let path = withUnsafePointer(to: vnode.pvip.vip_path) {
+                $0.withMemoryRebound(to: CChar.self, capacity: Int(MAXPATHLEN)) { String(cString: $0) }
+            }
+            if path.hasPrefix(prefix), path.hasSuffix(".lock") {
+                return String(path.dropFirst(prefix.count).dropLast(5))
+            }
+        }
+        return nil
+    }
+
+    private static func childPIDs(of pid: pid_t) -> [pid_t] {
+        var buf = [pid_t](repeating: 0, count: 64)
+        let bytes = proc_listchildpids(pid, &buf, Int32(buf.count * MemoryLayout<pid_t>.stride))
+        guard bytes > 0 else { return [] }
+        return Array(buf.prefix(Int(bytes) / MemoryLayout<pid_t>.stride))
+    }
+
+    private static func summary(forID id: String) -> Info? {
+        let dbPath = baseDir.appendingPathComponent("conversation_summaries.db").path
+        var db: OpaquePointer?
+        guard sqlite3_open_v2(dbPath, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK, let db else {
+            if let db { sqlite3_close(db) }
+            return nil
+        }
+        defer { sqlite3_close(db) }
+        sqlite3_busy_timeout(db, 100)
+
+        let sql = "SELECT title, preview, status, not_fully_idle, workspace_uris FROM conversation_summaries WHERE conversation_id = ? LIMIT 1"
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else { return nil }
+        defer { sqlite3_finalize(stmt) }
+
+        let SQLITE_TRANSIENT = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+        sqlite3_bind_text(stmt, 1, id, -1, SQLITE_TRANSIENT)
+        guard sqlite3_step(stmt) == SQLITE_ROW else { return nil }
+
+        func col(_ i: Int32) -> String {
+            sqlite3_column_text(stmt, i).map { String(cString: $0) } ?? ""
+        }
+        let title = col(0)
+        let preview = col(1)
+        let status = col(2)
+        let notFullyIdle = sqlite3_column_int(stmt, 3) != 0
+        let cwd = parseWorkspacePath(col(4))
+        let busy = status == "CASCADE_RUN_STATUS_RUNNING" || notFullyIdle
+        return Info(conversationID: id, title: title, preview: preview, cwd: cwd, busy: busy)
+    }
+
+    /// Parses `["file:///Users/..."]` into `/Users/...`.
+    static func parseWorkspacePath(_ json: String) -> String {
+        guard let data = json.data(using: .utf8),
+              let uris = try? JSONSerialization.jsonObject(with: data) as? [String],
+              let first = uris.first,
+              let url = URL(string: first) else { return "" }
+        return url.path
     }
 }

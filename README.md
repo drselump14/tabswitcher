@@ -13,7 +13,7 @@ Vertical, keyboard-driven window switcher for macOS (a Contexts-style clone).
 | hold `cmd` | `i` | pin: stays open after releasing `cmd`; same keys work without `cmd` (`i` again unpins) |
 | hold `cmd` / search | `cmd+,` | open config.yaml |
 | hold `cmd` | `s` | search mode |
-| hold `cmd` / search | `cmd+v` | toggle preview (until `preview:` in the config changes) |
+| hold `cmd` / search | `cmd+shift+p` | toggle preview (until `preview:` in the config changes) |
 | hold `cmd` / search | `cmd+w` | close selected window (switcher stays open) |
 | hold `cmd` / search | `cmd+m` | minimize selected window (switcher stays open) |
 | hold `cmd` / search | `cmd+q` | quit selected window's app: asks first, `cmd+q` again quits, any other key cancels (switcher stays open) |
@@ -70,7 +70,7 @@ keys:
   prev: [cmd+shift+tab, cmd+k, cmd+p, "cmd+`", up, ctrl+p, ctrl+k]
   pin: cmd+i
   search: cmd+s
-  preview: cmd+v
+  preview: cmd+shift+p
   close_window: cmd+w
   minimize_window: cmd+m
   quit_app: cmd+q

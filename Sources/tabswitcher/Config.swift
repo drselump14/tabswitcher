@@ -199,7 +199,7 @@ show_hidden: true
 #   prev: [cmd+shift+tab, cmd+k, cmd+p, "cmd+`", up, ctrl+p, ctrl+k]
 #   pin: cmd+i
 #   search: cmd+s
-#   preview: cmd+v
+#   preview: cmd+shift+p
 #   close_window: cmd+w
 #   minimize_window: cmd+m
 #   quit_app: cmd+q             # asks first: press again to quit

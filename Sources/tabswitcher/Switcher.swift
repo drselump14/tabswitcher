@@ -25,7 +25,7 @@ final class Switcher {
     private var all: [WinItem] = []
     private var filtered: [WinItem] = []
     private var selected = 0
-    /// Starts from config `preview`; cmd+v flips it until the config file changes.
+    /// Starts from config `preview`; cmd+shift+p flips it until the config file changes.
     private var previewOn = false
     private var seenConfigVersion = -1
     /// quit_app pressed once: the app (pid) waiting for a second press.
@@ -66,8 +66,8 @@ final class Switcher {
         panel.present(maxRows: cfg.maxRows, preview: previewOn, previewWidth: cfg.previewWidth,
                       previewOpacity: cfg.previewOpacity, listOpacity: cfg.listOpacity,
                       accent: cfg.accentColor, background: cfg.backgroundColor)
-        render()
-        if previewOn { preview.begin() }
+        if previewOn || CGPreflightScreenCaptureAccess() { preview.warm() }
+        render(immediatePreview: true)
 
         // Refresh titles / new windows behind the scenes; keep the selection.
         store.refresh { [weak self] in
@@ -217,8 +217,8 @@ final class Switcher {
         guard active else { return }
         previewOn.toggle()
         panel.setPreviewEnabled(previewOn)
-        if previewOn { preview.begin() } else { preview.end() }
-        render()
+        if previewOn { preview.warm() } else { preview.pause() }
+        render(immediatePreview: previewOn)
     }
 
     func enterSearch() {
@@ -294,7 +294,7 @@ final class Switcher {
         render()
     }
 
-    private func render() {
+    private func render(immediatePreview: Bool = false) {
         var confirm: String?
         if let pid = pendingQuit, let w = all.first(where: { $0.pid == pid }) {
             let key = configStore.config.keys.bindings[.quitApp]?.first?.description ?? "quit_app"
@@ -306,7 +306,11 @@ final class Switcher {
                      confirm: confirm, emptyText: empty)
         if previewOn {
             let item = filtered.indices.contains(selected) ? filtered[selected] : nil
-            preview.request(item?.id) { [weak self] image in
+            let metrics = panel.previewMetrics
+            preview.request(item?.id, immediate: immediatePreview,
+                            maxBox: metrics.maxBox,
+                            previewSize: CGFloat(configStore.config.previewWidth),
+                            backingScale: metrics.scale) { [weak self] image in
                 self?.panel.setPreview(image)
             }
         }

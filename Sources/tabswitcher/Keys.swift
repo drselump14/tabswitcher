@@ -89,7 +89,7 @@ struct Keymap {
         .prev: ["cmd+shift+tab", "cmd+k", "cmd+p", "cmd+`", "up", "ctrl+p", "ctrl+k"],
         .pin: ["cmd+i"],
         .search: ["cmd+s"],
-        .preview: ["cmd+v"],
+        .preview: ["cmd+shift+p"],
         .closeWindow: ["cmd+w"],
         .minimizeWindow: ["cmd+m"],
         .quitApp: ["cmd+q"],

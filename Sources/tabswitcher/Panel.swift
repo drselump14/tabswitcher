@@ -104,6 +104,15 @@ final class SwitcherPanel {
 
     var windowNumber: Int { window.windowNumber }
 
+    /// Max point bounds and backing scale for the preview panel on the active screen.
+    var previewMetrics: (maxBox: CGSize, scale: CGFloat) {
+        let sf = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let listFrameW = listW + pad * 2
+        let sideSpace = max(120, (sf.width - listFrameW) / 2 - 16 - 24)
+        let boxH = max(120, sf.height - 48)
+        return (CGSize(width: sideSpace, height: boxH), screen?.backingScaleFactor ?? 2)
+    }
+
     /// Wheel: one row per notch. Trackpad: one row per 24pt of travel.
     private func scrolled(_ e: NSEvent) {
         if !e.hasPreciseScrollingDeltas {
