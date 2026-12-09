@@ -86,6 +86,12 @@ enum BadgeIcon {
                                       fontNames: ["Symbols Nerd Font", "CaskaydiaCoveNF-Regular", "HackNF-Regular"],
                                       pointSize: 15, background: color ?? NSColor(hex: "#3F3F46")!)
         }
+        if s.hasPrefix("bundle:") {
+            let name = String(s.dropFirst(7)) as NSString
+            guard let url = Bundle.main.url(forResource: name.deletingPathExtension,
+                                            withExtension: name.pathExtension) else { return nil }
+            return NSImage(contentsOf: url)
+        }
         if s.hasPrefix("app:") {
             let bid = String(s.dropFirst(4))
             guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bid) else { return nil }

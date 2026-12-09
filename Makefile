@@ -16,6 +16,7 @@ app: build
 	mkdir -p $(APP)/Contents/Resources
 	cp Resources/Info.plist $(APP)/Contents/
 	cp Resources/AppIcon.icns $(APP)/Contents/Resources/
+	[ ! -f Resources/AgyIcon.png ] || cp Resources/AgyIcon.png $(APP)/Contents/Resources/
 	codesign --force --sign "$(SIGN_ID)" $(APP)
 
 # Regenerate Resources/AppIcon.icns from the SVG (needs rsvg-convert: brew install librsvg).

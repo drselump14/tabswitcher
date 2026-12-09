@@ -93,6 +93,11 @@ enum ClaudeScanner {
         return out
     }
 
+    /// Row icons for agent sessions (overridable by `tabswitcher_icon`); when
+    /// they can't load, the row falls back to the tag badge.
+    static let claudeIcon = "app:com.anthropic.claudefordesktop"
+    static let agyIcon = "bundle:AgyIcon.png"
+
     struct WindowDesc: Equatable {
         var title: String
         var cwd: String
@@ -130,11 +135,13 @@ enum ClaudeScanner {
             guard let exe = cmd.first.map({ ($0 as NSString).lastPathComponent }) else { continue }
             if exe == "claude" {
                 let s = describe(pid: p["pid"] as? Int, terminalTitle: kittyTitle, cwd: cwd)
-                return WindowDesc(title: s.title, cwd: s.cwd, busy: s.busy, claude: true, tag: s.tag)
+                return WindowDesc(title: s.title, cwd: s.cwd, busy: s.busy, claude: true, tag: s.tag,
+                                  customIcon: claudeIcon)
             }
             if isAgy(command: exe) {
                 let s = describeAgy(pid: p["pid"] as? Int, cwd: cwd)
-                return WindowDesc(title: s.title, cwd: s.cwd, busy: s.busy, claude: true, tag: "agy")
+                return WindowDesc(title: s.title, cwd: s.cwd, busy: s.busy, claude: true, tag: "agy",
+                                  customIcon: agyIcon)
             }
             if exe == "tmux", let pane = tmuxPane(tmuxArgs: cmd) {
                 return pane
@@ -182,11 +189,13 @@ enum ClaudeScanner {
             guard f.count == 5 else { continue }
             if isClaude(command: f[0], title: f[1]) {
                 let s = describe(pid: Int(f[3]), terminalTitle: f[1], cwd: f[2])
-                return WindowDesc(title: s.title, cwd: s.cwd, busy: s.busy, claude: true, tag: s.tag)
+                return WindowDesc(title: s.title, cwd: s.cwd, busy: s.busy, claude: true, tag: s.tag,
+                                  customIcon: claudeIcon)
             }
             if isAgy(command: f[0]) {
                 let s = describeAgy(pid: Int(f[3]), cwd: f[2])
-                return WindowDesc(title: s.title, cwd: s.cwd, busy: s.busy, claude: true, tag: "agy")
+                return WindowDesc(title: s.title, cwd: s.cwd, busy: s.busy, claude: true, tag: "agy",
+                                  customIcon: agyIcon)
             }
             if active == nil || f[4] == "11" {
                 active = WindowDesc(title: paneTitle(title: f[1], command: f[0]), cwd: f[2], busy: false, claude: false)
