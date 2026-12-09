@@ -93,11 +93,12 @@ final class Switcher {
             guard w.bundleID == kittyBundleID, let l = kitty.labels[w.id] else { return w }
             var item = w
             if !l.title.isEmpty { item.title = l.title }
+            item.subtitle = ClaudeScanner.prettyPath(l.cwd)
             if let custom = l.customSubtitle, !custom.isEmpty {
                 item.appName = l.busy ? "\(custom) \u{00B7} working" : custom
             } else {
-                let prefix = l.tag.isEmpty ? w.appName : l.tag
-                var right = l.folder.isEmpty ? prefix : "\(prefix) \u{00B7} \(l.folder)"
+                // Folder is on the line under the title now.
+                var right = l.tag.isEmpty ? w.appName : l.tag
                 if l.busy { right += " \u{00B7} working" }
                 item.appName = right
             }
@@ -134,10 +135,11 @@ final class Switcher {
             for s in byWindow[w.id] ?? [] {
                 var item = w
                 item.title = s.title
+                item.subtitle = ClaudeScanner.prettyPath(s.cwd)
                 if let custom = s.customSubtitle, !custom.isEmpty {
                     item.appName = s.busy ? "\(custom) \u{00B7} working" : custom
                 } else {
-                    var right = s.tag.isEmpty ? s.folder : "\(s.tag) \u{00B7} \(s.folder)"
+                    var right = s.tag.isEmpty ? "claude" : s.tag
                     if s.busy { right += " \u{00B7} working" }
                     item.appName = right
                 }
@@ -293,7 +295,7 @@ final class Switcher {
             let q = query.lowercased()
             filtered = all.enumerated()
                 .compactMap { (i, w) -> (Int, Int, WinItem)? in
-                    guard let s = fuzzyScore(q, "\(w.appName) \(w.title)".lowercased()) else { return nil }
+                    guard let s = fuzzyScore(q, "\(w.appName) \(w.title) \(w.subtitle ?? "")".lowercased()) else { return nil }
                     return (s, i, w)
                 }
                 .sorted { $0.0 != $1.0 ? $0.0 > $1.0 : $0.1 < $1.1 }

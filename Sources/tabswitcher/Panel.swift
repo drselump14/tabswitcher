@@ -1,6 +1,8 @@
 import AppKit
 
-private let rowH: CGFloat = 40
+/// Row height: taller when some row shows a folder line under its title.
+private let rowH1: CGFloat = 40
+private let rowH2: CGFloat = 50
 private let listW: CGFloat = 500
 private let pad: CGFloat = 10
 private let headerH: CGFloat = 48
@@ -151,6 +153,7 @@ final class SwitcherPanel {
         if selected >= top + visible { top = selected - visible + 1 }
         top = max(0, min(top, items.count - visible))
 
+        let rowH = items.contains(where: { $0.subtitle != nil }) ? rowH2 : rowH1
         let hdr = showHeader ? headerH : 0
         let listH = CGFloat(max(visible, 1)) * rowH
         let width = listW + pad * 2
@@ -334,6 +337,7 @@ private final class RowView: NSView {
     private let icon = NSImageView()
     private let title = NSTextField(labelWithString: "")
     private let app = NSTextField(labelWithString: "")
+    private let sub = NSTextField(labelWithString: "")
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -346,7 +350,9 @@ private final class RowView: NSView {
         app.font = .systemFont(ofSize: 12)
         app.alignment = .right
         app.lineBreakMode = .byTruncatingTail
-        [icon, title, app].forEach(addSubview)
+        // Paths keep their end (the folder you're in) when cut.
+        sub.lineBreakMode = .byTruncatingHead
+        [icon, title, app, sub].forEach(addSubview)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -360,7 +366,15 @@ private final class RowView: NSView {
         CATransaction.commit()
         icon.frame = NSRect(x: 12, y: (h - 26) / 2, width: 26, height: 26)
         app.frame = NSRect(x: bounds.width - 144, y: (h - 16) / 2, width: 130, height: 16)
-        title.frame = NSRect(x: 50, y: (h - 19) / 2, width: bounds.width - 50 - 154, height: 19)
+        let textW = bounds.width - 50 - 154
+        if sub.isHidden {
+            title.frame = NSRect(x: 50, y: (h - 19) / 2, width: textW, height: 19)
+        } else {
+            // 19 + 2 + 15 stacked, centered.
+            let top = (h + 36) / 2
+            title.frame = NSRect(x: 50, y: top - 19, width: textW, height: 19)
+            sub.frame = NSRect(x: 50, y: top - 36, width: textW, height: 15)
+        }
     }
 
     func set(_ w: WinItem, selected: Bool, query: String, accent: NSColor) {
@@ -383,6 +397,19 @@ private final class RowView: NSView {
                              .underlineStyle: NSUnderlineStyle.single.rawValue], range: r)
         }
         title.attributedStringValue = s
+
+        sub.isHidden = w.subtitle == nil
+        if let path = w.subtitle {
+            let mono = NSFont.monospacedSystemFont(ofSize: 11.5, weight: .regular)
+            let p = NSMutableAttributedString(string: path, attributes: [
+                .foregroundColor: NSColor.white.withAlphaComponent(selected ? 0.78 : (dim ? 0.35 : 0.5)), .font: mono])
+            for r in matchRanges(query, path) {
+                p.addAttributes([.foregroundColor: NSColor.white,
+                                 .font: NSFont.monospacedSystemFont(ofSize: 11.5, weight: .bold),
+                                 .underlineStyle: NSUnderlineStyle.single.rawValue], range: r)
+            }
+            sub.attributedStringValue = p
+        }
 
         highlight.isHidden = !selected
         if selected {

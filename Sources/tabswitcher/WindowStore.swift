@@ -13,6 +13,8 @@ struct WinItem {
     var hidden: Bool
     /// Extra step after focusing the OS window (e.g. pick the kitty tab).
     var onFocus: (() -> Void)? = nil
+    /// Second line under the title (kitty: the active tab's folder). Searched too.
+    var subtitle: String? = nil
 
     var displayTitle: String { title.isEmpty ? appName : title }
 }

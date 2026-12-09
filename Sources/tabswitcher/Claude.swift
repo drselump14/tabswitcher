@@ -26,6 +26,8 @@ struct ClaudeSession: Equatable {
 struct KittyLabel: Equatable {
     let title: String
     let folder: String
+    /// Full working directory of the active tab.
+    var cwd: String = ""
     let busy: Bool
     let tag: String
     let badgeColor: String?
@@ -83,7 +85,7 @@ enum ClaudeScanner {
                                                           customIcon: d.customIcon, customSubtitle: d.customSubtitle))
                     }
                     if tabActive && (win["is_active"] as? Bool ?? false) || out.labels[wid] == nil {
-                        out.labels[wid] = KittyLabel(title: d.title, folder: folderName(d.cwd), busy: d.busy,
+                        out.labels[wid] = KittyLabel(title: d.title, folder: folderName(d.cwd), cwd: d.cwd, busy: d.busy,
                                                      tag: d.tag, badgeColor: d.badgeColor,
                                                      customIcon: d.customIcon, customSubtitle: d.customSubtitle)
                     }
@@ -210,6 +212,15 @@ enum ClaudeScanner {
         let short = host.split(separator: ".").first.map(String.init) ?? host
         if title.isEmpty || title == host || title == short || title.hasSuffix(".local") { return command }
         return title
+    }
+
+    /// Full path with the home folder as `~`; nil when unknown.
+    static func prettyPath(_ cwd: String) -> String? {
+        if cwd.isEmpty { return nil }
+        let home = NSHomeDirectory()
+        if cwd == home { return "~" }
+        if cwd.hasPrefix(home + "/") { return "~" + cwd.dropFirst(home.count) }
+        return cwd
     }
 
     static func folderName(_ cwd: String) -> String {
