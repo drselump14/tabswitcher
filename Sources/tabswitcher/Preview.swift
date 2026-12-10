@@ -107,7 +107,8 @@ final class PreviewProvider {
         cfg.height = max(1, Int((h * scale * backingScale).rounded()))
         cfg.showsCursor = false
         cfg.ignoreShadowsSingleWindow = true
-        SCScreenshotManager.captureImage(contentFilter: filter, configuration: cfg) { cg, _ in
+        SCScreenshotManager.captureImage(contentFilter: filter, configuration: cfg) { cg, err in
+            if let err { NSLog("tabswitcher: preview capture failed: \(err.localizedDescription)") }
             let img = cg.map {
                 NSImage(cgImage: $0, size: NSSize(width: CGFloat($0.width) / backingScale,
                                                   height: CGFloat($0.height) / backingScale))
