@@ -322,7 +322,8 @@ final class Switcher {
         let empty = mode == .claude ? (claudeScanning && kitty.sessions.isEmpty ? "Looking for Claude sessions…"
                                                                                 : "No Claude sessions") : nil
         panel.update(items: filtered, selected: selected, searchMode: searchMode, pinned: pinned, query: query,
-                     confirm: confirm, emptyText: empty)
+                     confirm: confirm, emptyText: empty,
+                     hints: configStore.config.showHints ? configStore.config.keys.hints(previewOn: previewOn) : [])
         if previewOn {
             let item = filtered.indices.contains(selected) ? filtered[selected] : nil
             let metrics = panel.previewMetrics

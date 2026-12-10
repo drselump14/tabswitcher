@@ -6,6 +6,7 @@ private let rowH2: CGFloat = 50
 private let listW: CGFloat = 500
 private let pad: CGFloat = 10
 private let headerH: CGFloat = 48
+private let footerH: CGFloat = 28
 private let radius: CGFloat = 16
 
 /// Flat theme defaults: graphite panel, blue selection (config: background_color / accent_color).
@@ -26,6 +27,7 @@ final class SwitcherPanel {
     private let tint = NSView()
     private let header = HeaderView()
     private let empty = NSTextField(labelWithString: "No windows")
+    private let footer = NSTextField(labelWithString: "")
     private let previewPanel = PreviewPanel()
     private var rows: [RowView] = []
     private var maxRows = 12
@@ -67,6 +69,9 @@ final class SwitcherPanel {
         empty.textColor = NSColor.white.withAlphaComponent(0.45)
         empty.alignment = .center
         container.addSubview(empty)
+
+        footer.lineBreakMode = .byTruncatingTail
+        container.addSubview(footer)
     }
 
     func present(maxRows: Int, preview: Bool, previewWidth: Int, previewOpacity: Double,
@@ -146,7 +151,7 @@ final class SwitcherPanel {
     }
 
     func update(items: [WinItem], selected: Int, searchMode: Bool, pinned: Bool, query: String,
-                confirm: String? = nil, emptyText: String? = nil) {
+                confirm: String? = nil, emptyText: String? = nil, hints: [(key: String, label: String)] = []) {
         let showHeader = searchMode || pinned || confirm != nil
         let visible = min(items.count, maxRows)
         if selected < top { top = selected }
@@ -157,7 +162,8 @@ final class SwitcherPanel {
         let hdr = showHeader ? headerH : 0
         let listH = CGFloat(max(visible, 1)) * rowH
         let width = listW + pad * 2
-        let height = hdr + listH + pad * 2
+        let ftr = hints.isEmpty ? 0 : footerH
+        let height = hdr + listH + ftr + pad * 2
 
         // Layout top-down (AppKit y is bottom-up).
         var y = height - pad
@@ -184,6 +190,24 @@ final class SwitcherPanel {
             row.frame = NSRect(x: pad, y: y - rowH, width: listW, height: rowH)
             row.set(items[i], selected: i == selected, query: q, accent: accent)
             y -= rowH
+        }
+
+        footer.isHidden = hints.isEmpty
+        if !hints.isEmpty {
+            let s = NSMutableAttributedString()
+            let keyAttrs: [NSAttributedString.Key: Any] = [
+                .font: NSFont.systemFont(ofSize: 11.5, weight: .semibold),
+                .foregroundColor: NSColor.white.withAlphaComponent(0.75)]
+            let labelAttrs: [NSAttributedString.Key: Any] = [
+                .font: NSFont.systemFont(ofSize: 11.5),
+                .foregroundColor: NSColor.white.withAlphaComponent(0.45)]
+            for (i, h) in hints.enumerated() {
+                if i > 0 { s.append(NSAttributedString(string: "   ", attributes: labelAttrs)) }
+                s.append(NSAttributedString(string: h.key, attributes: keyAttrs))
+                s.append(NSAttributedString(string: " " + h.label, attributes: labelAttrs))
+            }
+            footer.attributedStringValue = s
+            footer.frame = NSRect(x: pad + 12, y: pad + (footerH - 16) / 2 - 2, width: listW - 24, height: 16)
         }
 
         // Always dead center of the screen; the preview panel moves around it.

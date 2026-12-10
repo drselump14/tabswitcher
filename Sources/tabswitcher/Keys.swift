@@ -63,6 +63,19 @@ struct KeySpec: Hashable, CustomStringConvertible {
         return mods.isEmpty ? name : "\(mods.description)+\(name)"
     }
 
+    /// Mac menu style: ⌃⌥⇧⌘ then the key, e.g. "⇧⌘P".
+    var symbol: String {
+        var s = ""
+        if mods.contains(.ctrl) { s += "\u{2303}" }
+        if mods.contains(.alt) { s += "\u{2325}" }
+        if mods.contains(.shift) { s += "\u{21E7}" }
+        if mods.contains(.cmd) { s += "\u{2318}" }
+        let name = keyNames[code] ?? "key\(code)"
+        let special = ["tab": "\u{21E5}", "return": "\u{21A9}", "enter": "\u{2324}", "escape": "esc",
+                       "space": "space", "up": "\u{2191}", "down": "\u{2193}", "left": "\u{2190}", "right": "\u{2192}"]
+        return s + (special[name] ?? name.uppercased())
+    }
+
     /// Keys that never produce text, so in search mode they can match
     /// without a modifier.
     var isNonPrinting: Bool { nonPrinting.contains(code) }
@@ -124,6 +137,15 @@ struct Keymap {
             }
         }
         return nil
+    }
+
+    /// Footer hints: first binding of each less obvious action.
+    func hints(previewOn: Bool) -> [(key: String, label: String)] {
+        let wanted: [(KeyAction, String)] = [
+            (.preview, previewOn ? "hide preview" : "preview"), (.search, "search"), (.pin, "pin"),
+            (.closeWindow, "close"), (.minimizeWindow, "minimize"), (.quitApp, "quit"), (.openConfig, "config"),
+        ]
+        return wanted.compactMap { a, label in bindings[a]?.first.map { ($0.symbol, label) } }
     }
 
     func describe() -> String {

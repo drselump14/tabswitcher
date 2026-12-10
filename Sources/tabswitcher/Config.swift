@@ -23,6 +23,8 @@ struct Config {
     var preview = false
     var maxRows = 12
     var showMinimized = false
+    /// Shortcut hints at the bottom of the panel.
+    var showHints = true
     var showHidden = true
     var previewWidth = 1100
     var previewOpacity = 1.0
@@ -85,6 +87,7 @@ private struct RawConfig: Decodable {
     var preview: Bool?
     var max_rows: Int?
     var show_minimized: Bool?
+    var show_hints: Bool?
     var show_hidden: Bool?
     var preview_width: Int?
     var preview_opacity: Double?
@@ -119,6 +122,7 @@ func parseConfig(_ text: String) throws -> Config {
     if let v = raw.preview { cfg.preview = v }
     if let v = raw.max_rows { cfg.maxRows = max(3, v) }
     if let v = raw.show_minimized { cfg.showMinimized = v }
+    if let v = raw.show_hints { cfg.showHints = v }
     if let v = raw.show_hidden { cfg.showHidden = v }
     if let v = raw.preview_width { cfg.previewWidth = max(200, v) }
     if let v = raw.preview_opacity { cfg.previewOpacity = min(1, max(0.1, v)) }
@@ -181,6 +185,8 @@ preview_opacity: 1.0
 
 # Rows visible at once; the list scrolls past this.
 max_rows: 12
+# Shortcut hints (preview, search, pin, ...) at the bottom of the panel.
+show_hints: true
 
 show_minimized: false
 # Windows of hidden apps (cmd+h)
