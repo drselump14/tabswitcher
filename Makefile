@@ -30,13 +30,13 @@ icon:
 	iconutil -c icns build/AppIcon.iconset -o Resources/AppIcon.icns
 
 install: app
-	-pkill -x tabswitcher
+	-pkill -x tabswitcher && while pgrep -x tabswitcher >/dev/null; do sleep 0.1; done
 	rm -rf $(DEST)
 	cp -R $(APP) $(DEST)
 	open $(DEST)
 
 run: app
-	-pkill -x tabswitcher
+	-pkill -x tabswitcher && while pgrep -x tabswitcher >/dev/null; do sleep 0.1; done
 	$(APP)/Contents/MacOS/tabswitcher
 
 clean:
