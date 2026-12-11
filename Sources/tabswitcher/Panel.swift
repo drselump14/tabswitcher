@@ -34,6 +34,7 @@ final class SwitcherPanel {
     private var showPreview = false
     private var previewWidth: CGFloat = 1100
     private var accent: NSColor = defaultAccent
+    private var background: NSColor = defaultBackground
     private var top = 0
     private var screen: NSScreen?
     /// Cursor position last acted on: hover only selects after a real move, so
@@ -79,6 +80,7 @@ final class SwitcherPanel {
         // Flat color, no blur: opacity shows the desktop through the background
         // only; text and icons stay fully crisp.
         tint.layer?.backgroundColor = (background ?? defaultBackground).withAlphaComponent(listOpacity).cgColor
+        self.background = background ?? defaultBackground
         self.accent = accent ?? defaultAccent
         self.maxRows = maxRows
         self.showPreview = preview
@@ -188,7 +190,7 @@ final class SwitcherPanel {
             row.isHidden = false
             row.index = i
             row.frame = NSRect(x: pad, y: y - rowH, width: listW, height: rowH)
-            row.set(items[i], selected: i == selected, query: q, accent: accent)
+            row.set(items[i], selected: i == selected, query: q, accent: accent, background: background)
             y -= rowH
         }
 
@@ -362,6 +364,7 @@ private final class RowView: NSView {
     private let title = NSTextField(labelWithString: "")
     private let app = NSTextField(labelWithString: "")
     private let sub = NSTextField(labelWithString: "")
+    private let kittyBadge = KittyBadge()
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -376,7 +379,7 @@ private final class RowView: NSView {
         app.lineBreakMode = .byTruncatingTail
         // Paths keep their end (the folder you're in) when cut.
         sub.lineBreakMode = .byTruncatingHead
-        [icon, title, app, sub].forEach(addSubview)
+        [icon, title, app, sub, kittyBadge].forEach(addSubview)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -389,6 +392,8 @@ private final class RowView: NSView {
         highlight.frame = bounds.insetBy(dx: 0, dy: 2)
         CATransaction.commit()
         icon.frame = NSRect(x: 12, y: (h - 26) / 2, width: 26, height: 26)
+        // Bottom-right corner of the icon, hanging slightly off it.
+        kittyBadge.frame = NSRect(x: icon.frame.maxX - 10, y: icon.frame.minY - 4, width: 15, height: 15)
         app.frame = NSRect(x: bounds.width - 144, y: (h - 16) / 2, width: 130, height: 16)
         let textW = bounds.width - 50 - 154
         if sub.isHidden {
@@ -401,9 +406,12 @@ private final class RowView: NSView {
         }
     }
 
-    func set(_ w: WinItem, selected: Bool, query: String, accent: NSColor) {
+    func set(_ w: WinItem, selected: Bool, query: String, accent: NSColor, background: NSColor) {
         icon.image = w.icon
         icon.alphaValue = w.hidden || w.minimized ? 0.55 : 1
+        kittyBadge.isHidden = !w.isKitty
+        // Border matches what's behind the row, so the badge looks cut out of it.
+        kittyBadge.ring = selected ? accent : background
 
         var a = w.appName
         if w.minimized { a += " \u{00B7} min" } else if w.hidden { a += " \u{00B7} hidden" }
@@ -458,6 +466,46 @@ private final class RowView: NSView {
     override func mouseEntered(with event: NSEvent) { onHover?() }
     override func mouseMoved(with event: NSEvent) { onHover?() }
     override func scrollWheel(with event: NSEvent) { onScroll?(event) }
+}
+
+/// Marks a row as living in kitty: a small dark tile with a terminal prompt.
+private final class KittyBadge: NSView {
+    private let prompt = CAShapeLayer()
+    var ring: NSColor = defaultBackground { didSet { layer?.borderColor = ring.cgColor } }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layer?.cornerRadius = 4
+        layer?.cornerCurve = .continuous
+        layer?.backgroundColor = NSColor(hex: "#1E1E22")!.cgColor
+        layer?.borderWidth = 1.5
+        prompt.fillColor = nil
+        prompt.strokeColor = NSColor(hex: "#F2C14E")!.cgColor
+        prompt.lineWidth = 1.6
+        prompt.lineCap = .round
+        prompt.lineJoin = .round
+        layer?.addSublayer(prompt)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func layout() {
+        super.layout()
+        // ">_" in a 10pt box centered in the tile (layer y is bottom-up).
+        let s: CGFloat = 10, o = CGPoint(x: (bounds.width - s) / 2, y: (bounds.height - s) / 2)
+        let p = CGMutablePath()
+        p.move(to: CGPoint(x: o.x + 0.2 * s, y: o.y + 0.75 * s))
+        p.addLine(to: CGPoint(x: o.x + 0.45 * s, y: o.y + 0.5 * s))
+        p.addLine(to: CGPoint(x: o.x + 0.2 * s, y: o.y + 0.25 * s))
+        p.move(to: CGPoint(x: o.x + 0.55 * s, y: o.y + 0.22 * s))
+        p.addLine(to: CGPoint(x: o.x + 0.85 * s, y: o.y + 0.22 * s))
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        prompt.frame = bounds
+        prompt.path = p
+        CATransaction.commit()
+    }
 }
 
 /// UTF-16 ranges in `title` to highlight for a search query: each term as a

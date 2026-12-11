@@ -17,6 +17,7 @@ struct WinItem {
     var subtitle: String? = nil
 
     var displayTitle: String { title.isEmpty ? appName : title }
+    var isKitty: Bool { bundleID == "net.kovidgoyal.kitty" }
 }
 
 /// Keeps the window list and most-recently-used order. Public API is main-thread
