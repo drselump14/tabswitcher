@@ -61,6 +61,7 @@ enum BadgeIcon {
         case "agy": return NSColor(hex: "#6366F1")!
         case "cwk": return NSColor(hex: "#D97757")!
         case "cpr": return NSColor(hex: "#0D9488")!
+        case "oc": return NSColor(hex: "#52525B")!
         default:
             var h: UInt64 = 5381
             for b in tag.utf8 { h = ((h << 5) &+ h) &+ UInt64(b) }

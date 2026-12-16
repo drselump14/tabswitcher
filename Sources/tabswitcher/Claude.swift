@@ -99,6 +99,7 @@ enum ClaudeScanner {
     /// they can't load, the row falls back to the tag badge.
     static let claudeIcon = "app:com.anthropic.claudefordesktop"
     static let agyIcon = "bundle:AgyIcon.png"
+    static let opencodeIcon = "bundle:OpenCodeIcon.png"
 
     struct WindowDesc: Equatable {
         var title: String
@@ -135,21 +136,33 @@ enum ClaudeScanner {
             let cmd = p["cmdline"] as? [String] ?? []
             if let c = p["cwd"] as? String, !c.isEmpty { cwd = c }
             guard let exe = cmd.first.map({ ($0 as NSString).lastPathComponent }) else { continue }
-            if exe == "claude" {
-                let s = describe(pid: p["pid"] as? Int, terminalTitle: kittyTitle, cwd: cwd)
-                return WindowDesc(title: s.title, cwd: s.cwd, busy: s.busy, claude: true, tag: s.tag,
-                                  customIcon: claudeIcon)
-            }
-            if isAgy(command: exe) {
-                let s = describeAgy(pid: p["pid"] as? Int, cwd: cwd)
-                return WindowDesc(title: s.title, cwd: s.cwd, busy: s.busy, claude: true, tag: "agy",
-                                  customIcon: agyIcon)
+            if let spec = AgentRegistry.forProcess(exe) {
+                return describeWindow(for: spec, pid: p["pid"] as? Int, terminalTitle: kittyTitle, cwd: cwd)
             }
             if exe == "tmux", let pane = tmuxPane(tmuxArgs: cmd) {
                 return pane
             }
         }
         return WindowDesc(title: kittyTitle, cwd: cwd, busy: false, claude: false)
+    }
+
+    /// Dispatches a detected process to the reader for its registry kind.
+    private static func describeWindow(for spec: AgentSpec, pid: Int?, terminalTitle: String, cwd: String) -> WindowDesc {
+        switch spec.kind {
+        case "agy":
+            let s = describeAgy(pid: pid, cwd: cwd)
+            return WindowDesc(title: s.title, cwd: s.cwd, busy: s.busy, claude: true, tag: spec.tag,
+                              badgeColor: spec.color, customIcon: spec.icon)
+        case "opencode":
+            let s = describeOpencode(terminalTitle: terminalTitle, cwd: cwd)
+            return WindowDesc(title: s.title, cwd: s.cwd, busy: s.busy, claude: true, tag: spec.tag,
+                              badgeColor: spec.color, customIcon: spec.icon)
+        default: // claude
+            let s = describe(pid: pid, terminalTitle: terminalTitle, cwd: cwd)
+            let a = AgentRegistry.forTag(s.tag) ?? spec
+            return WindowDesc(title: s.title, cwd: s.cwd, busy: s.busy, claude: true, tag: s.tag,
+                              badgeColor: a.color, customIcon: a.icon)
+        }
     }
 
     /// Title and state from Claude's own files, else the terminal title:
@@ -173,6 +186,24 @@ enum ClaudeScanner {
         return (title, dir, info.busy)
     }
 
+    /// Title and state from opencode's sqlite db, matched by the window's cwd.
+    private static func describeOpencode(terminalTitle: String, cwd: String) -> (title: String, cwd: String, busy: Bool) {
+        let fallback = opencodeTitle(terminalTitle)
+        guard let info = OpencodeSessionFiles.info(cwd: cwd) else { return (fallback, cwd, false) }
+        let dir = info.cwd.isEmpty ? cwd : info.cwd
+        let title = !info.title.isEmpty ? info.title : fallback
+        return (title, dir, info.busy)
+    }
+
+    /// opencode titles its terminal `OC | <session title>`.
+    static func opencodeTitle(_ raw: String) -> String {
+        for prefix in ["OC | ", "OC|"] where raw.hasPrefix(prefix) {
+            let t = raw.dropFirst(prefix.count).trimmingCharacters(in: .whitespaces)
+            return t.isEmpty ? "opencode" : t
+        }
+        return raw.isEmpty ? "opencode" : raw
+    }
+
     /// The Claude pane on the tmux server the client talks to, else its
     /// active pane (pane title, or the running command).
     private static func tmuxPane(tmuxArgs: [String]) -> WindowDesc? {
@@ -190,14 +221,11 @@ enum ClaudeScanner {
             let f = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
             guard f.count == 5 else { continue }
             if isClaude(command: f[0], title: f[1]) {
-                let s = describe(pid: Int(f[3]), terminalTitle: f[1], cwd: f[2])
-                return WindowDesc(title: s.title, cwd: s.cwd, busy: s.busy, claude: true, tag: s.tag,
-                                  customIcon: claudeIcon)
+                return describeWindow(for: AgentRegistry.forProcess("claude") ?? AgentRegistry.all[0],
+                                      pid: Int(f[3]), terminalTitle: f[1], cwd: f[2])
             }
-            if isAgy(command: f[0]) {
-                let s = describeAgy(pid: Int(f[3]), cwd: f[2])
-                return WindowDesc(title: s.title, cwd: s.cwd, busy: s.busy, claude: true, tag: "agy",
-                                  customIcon: agyIcon)
+            if let spec = AgentRegistry.forProcess(f[0]) {
+                return describeWindow(for: spec, pid: Int(f[3]), terminalTitle: f[1], cwd: f[2])
             }
             if active == nil || f[4] == "11" {
                 active = WindowDesc(title: paneTitle(title: f[1], command: f[0]), cwd: f[2], busy: false, claude: false)
@@ -242,6 +270,11 @@ enum ClaudeScanner {
     /// Antigravity CLI shows up as "antigravity" or "agy".
     static func isAgy(command: String) -> Bool {
         command == "antigravity" || command == "agy"
+    }
+
+    /// opencode's TUI runs as "opencode".
+    static func isOpencode(command: String) -> Bool {
+        command == "opencode"
     }
 
     /// Strips Claude's status glyph: ✳ = idle, braille spinner = working.
@@ -348,9 +381,13 @@ enum SessionFiles {
 
     /// Maps Claude config dir name to short profile tag (`cwk`, `cpr`).
     static func profileTag(configDirName: String) -> String {
+        for a in AgentRegistry.all where a.kind == "claude" {
+            if (a.configDir as NSString).lastPathComponent == configDirName { return a.tag }
+        }
+        // Legacy names, unless the agent was explicitly excluded in config.
         switch configDirName {
-        case ".claude-work": return "cwk"
-        case ".claude-personal": return "cpr"
+        case ".claude-work": return AgentRegistry.forTag("cwk") != nil ? "cwk" : ""
+        case ".claude-personal": return AgentRegistry.forTag("cpr") != nil ? "cpr" : ""
         default: return ""
         }
     }
@@ -544,5 +581,63 @@ enum AgySessionFiles {
               let first = uris.first,
               let url = URL(string: first) else { return "" }
         return url.path
+    }
+}
+
+/// opencode's own state: one sqlite db holds every session
+/// (`~/.local/share/opencode/opencode.db`). A window is matched to its
+/// project's newest session by path.
+enum OpencodeSessionFiles {
+    struct Info {
+        let sessionID: String
+        let title: String
+        let cwd: String
+        let busy: Bool
+    }
+
+    static let dbPath = FileManager.default.homeDirectoryForCurrentUser
+        .appendingPathComponent(".local/share/opencode/opencode.db").path
+    private static let lock = NSLock()
+
+    /// Newest session whose directory is `cwd` or a parent of it.
+    static func info(cwd: String) -> Info? {
+        guard let rows = sessions() else { return nil }
+        if let exact = rows.first(where: { !cwd.isEmpty && $0.cwd == cwd }) { return exact }
+        if cwd.isEmpty { return nil }
+        return rows.filter { !$0.cwd.isEmpty && cwd.hasPrefix($0.cwd + "/") }
+            .max { $0.cwd.count < $1.cwd.count }
+    }
+
+    private static func sessions() -> [Info]? {
+        lock.lock()
+        defer { lock.unlock() }
+        var db: OpaquePointer?
+        guard sqlite3_open_v2(dbPath, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK, let db else {
+            if let db { sqlite3_close(db) }
+            return nil
+        }
+        defer { sqlite3_close(db) }
+        sqlite3_busy_timeout(db, 500)
+
+        let sql = """
+            SELECT id, COALESCE(title, ''), COALESCE(directory, ''), time_busy, time_idle
+            FROM session_v2
+            WHERE parent_id IS NULL AND time_archived IS NULL
+            ORDER BY time_updated DESC
+            """
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else { return nil }
+        defer { sqlite3_finalize(stmt) }
+
+        func col(_ i: Int32) -> String {
+            sqlite3_column_text(stmt, i).map { String(cString: $0) } ?? ""
+        }
+        var out: [Info] = []
+        while sqlite3_step(stmt) == SQLITE_ROW {
+            let busy = sqlite3_column_int64(stmt, 3)
+            let idle = sqlite3_column_int64(stmt, 4)
+            out.append(Info(sessionID: col(0), title: col(1), cwd: col(2), busy: busy > idle))
+        }
+        return out
     }
 }

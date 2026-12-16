@@ -28,9 +28,11 @@ Clicking a row also switches.
 
 kitty windows are titled by what runs in their active tab instead of kitty's own (often fixed) window title: a Claude session's title (see below), a tmux pane's title or command, or the program. The right side reads `kitty · <folder>`, plus `· working` while Claude is busy. Same kitty remote-control setup as the Claude list.
 
-## Claude & Antigravity sessions (`alt+tab`)
+## Claude, Antigravity & opencode sessions (`alt+tab`)
 
-Lists running Claude Code and Antigravity CLI (`agy`) sessions in kitty, directly or inside tmux. Each row shows the session title, a color-coded badge icon + tag (`agy`, `cwk` for `~/.claude-work`, `cpr` for `~/.claude-personal`), the folder on the right, and `· working` while busy. Claude titles come from `/rename` or your latest message (`~/.claude*/sessions/<pid>.json`); `agy` titles come from `~/.gemini/antigravity-cli/conversation_summaries.db` matched via the process's open `presence/<id>.lock` FD. Switching raises the kitty OS window and focuses the right kitty tab. All keys work as in the window list, with `alt` held instead of `cmd`.
+Lists running Claude Code, Antigravity CLI (`agy`), and opencode sessions in kitty, directly or inside tmux. Each row shows the session title, a color-coded badge icon + tag (`agy`, `cwk` for `~/.claude-work`, `cpr` for `~/.claude-personal`, `oc` for opencode), the folder on the right, and `· working` while busy. Claude titles come from `/rename` or your latest message (`~/.claude*/sessions/<pid>.json`); `agy` titles come from `~/.gemini/antigravity-cli/conversation_summaries.db` matched via the process's open `presence/<id>.lock` FD; opencode titles and busy state come from `~/.local/share/opencode/opencode.db` matched by the window's folder. Switching raises the kitty OS window and focuses the right kitty tab. All keys work as in the window list, with `alt` held instead of `cmd`.
+
+The agent list, process names, tags, colors and icons come from the shared `~/.config/agents.json`, with `~/.config/tabswitcher/agents.json` merged on top (same `id` overrides, field by field). Adding an agent of an existing kind is a config edit, and `"exclude": ["id"]` or `"enabled": false` drops one; set `AGENTS_CONFIG` / `AGENTS_LOCAL_CONFIG` to use different files.
 
 kitty needs remote control (`allow_remote_control yes`, `listen_on unix:/tmp/mykitty` in kitty.conf). Every kitty instance's socket matching `claude_kitty_sockets` (default `/tmp/mykitty*`, `/tmp/kitty*`) is asked; a window running a tmux client is looked up on that tmux server. `tabswitcher --claude` prints what it finds. Change the key with `keys.claude_activate` (`[]` turns it off).
 
