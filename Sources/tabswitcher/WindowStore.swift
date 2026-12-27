@@ -311,6 +311,7 @@ private func scanWindows(_ apps: [AppInfo], known: [CGWindowID: WinItem],
                   let wid = info[kCGWindowNumber as String] as? CGWindowID else { continue }
             if let b = info[kCGWindowBounds as String] as? [String: CGFloat],
                (b["Width"] ?? 0) < 40 || (b["Height"] ?? 0) < 40 { continue }
+            if !isUserWindowByTags(wid) { continue }
             cgByPID[pid, default: []].insert(wid)
         }
     }
@@ -339,7 +340,9 @@ private func scanWindows(_ apps: [AppInfo], known: [CGWindowID: WinItem],
         if let wins: [AXUIElement] = axCopy(axApp, kAXWindowsAttribute) {
             for w in wins {
                 var wid: CGWindowID = 0
-                if _AXUIElementGetWindow(w, &wid) == .success, wid != 0 { found[wid] = w }
+                if _AXUIElementGetWindow(w, &wid) == .success, wid != 0, isUserWindowByTags(wid) {
+                    found[wid] = w
+                }
             }
         }
         // Reuse elements found earlier (e.g. by brute force) for windows still alive.

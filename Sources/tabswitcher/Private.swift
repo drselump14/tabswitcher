@@ -44,3 +44,25 @@ func makeKeyWindow(_ psn: inout ProcessSerialNumber, _ wid: CGWindowID) {
 /// Deprecated (and hidden from Swift) but still exported; SLPS needs a PSN.
 @_silgen_name("GetProcessForPID") @discardableResult
 func getProcessForPID(_ pid: pid_t, _ psn: inout ProcessSerialNumber) -> OSStatus
+
+@_silgen_name("CGSMainConnectionID")
+private func cgsMainConnectionID() -> Int32
+
+@_silgen_name("CGSGetWindowTags")
+private func cgsGetWindowTags(_ cid: Int32, _ wid: CGWindowID, _ tags: UnsafeMutablePointer<Int64>, _ count: Int32) -> Int32
+
+private let mainCGSConnection = cgsMainConnectionID()
+
+/// True when WindowServer marks `wid` as a standard user window (tag bits 56–57).
+/// Ghost/internal helper windows (such as stuck Electron overlays) lack these bits.
+/// Fails open if the private call returns an error.
+func isUserWindowByTags(_ wid: CGWindowID) -> Bool {
+    var tags: (Int64, Int64) = (0, 0)
+    let err = withUnsafeMutablePointer(to: &tags) { ptr in
+        ptr.withMemoryRebound(to: Int64.self, capacity: 2) {
+            cgsGetWindowTags(mainCGSConnection, wid, $0, 64)
+        }
+    }
+    guard err == 0 else { return true }
+    return (UInt64(bitPattern: tags.0) & 0x0300_0000_0000_0000) != 0
+}
