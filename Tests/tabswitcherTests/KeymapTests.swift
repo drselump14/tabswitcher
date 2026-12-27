@@ -96,6 +96,11 @@ final class ClaudeModeTests: XCTestCase {
         XCTAssertEqual(try parseConfig("claude_kitty_sockets: /tmp/k*").claudeKittySockets, ["/tmp/k*"])
     }
 
+    func testIcons() throws {
+        XCTAssertEqual(try parseConfig("icons:\n  org.mozilla.firefox: ~/x.png").icons, ["org.mozilla.firefox": "~/x.png"])
+        XCTAssertEqual(try parseConfig("max_rows: 5").icons, [:])
+    }
+
     func testTitles() {
         XCTAssertTrue(ClaudeScanner.isClaude(command: "2.1.336", title: ""))
         XCTAssertTrue(ClaudeScanner.isClaude(command: "claude", title: ""))

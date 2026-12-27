@@ -89,7 +89,12 @@ final class Switcher {
     /// kitty windows titled by what runs in their active tab (Claude/agy
     /// session title, tmux pane, program, or custom user_vars), folder on the right.
     private func labeled(_ list: [WinItem]) -> [WinItem] {
-        list.map { w in
+        let icons = configStore.config.icons
+        return list.map { w in
+            var w = w
+            if let spec = w.bundleID.flatMap({ icons[$0] }), let icon = BadgeIcon.loadCustomIcon(spec) {
+                w.icon = icon
+            }
             guard w.bundleID == kittyBundleID, let l = kitty.labels[w.id] else { return w }
             var item = w
             if !l.title.isEmpty { item.title = l.title }

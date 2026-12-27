@@ -77,6 +77,9 @@ max_rows: 12
 show_minimized: false
 show_hidden: true
 
+icons:                # replace an app's icon: image file, "app:<bundle id>" or "sf:<symbol>:#RRGGBB"
+  org.mozilla.firefox: ~/.config/tabswitcher/icons/firefox.png
+
 ignore:               # every field given in a rule must match
   - bundle_id: com.apple.finder
   - app: Karabiner-Elements

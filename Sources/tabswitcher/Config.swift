@@ -33,6 +33,8 @@ struct Config {
     var backgroundColor: NSColor?   // nil = graphite #2B2B2E
     var keys = Keymap()
     var ignore: [IgnoreRule] = []
+    /// Bundle id -> icon spec (see BadgeIcon) shown instead of the app's own icon.
+    var icons: [String: String] = [:]
     /// kitty remote-control sockets (globs) to look for Claude sessions in.
     var claudeKittySockets = ClaudeScanner.defaultSockets
 
@@ -96,6 +98,7 @@ private struct RawConfig: Decodable {
     var background_color: String?
     var keys: [String: OneOrMany]?
     var ignore: [RawRule]?
+    var icons: [String: String]?
     var claude_kitty_sockets: OneOrMany?
 }
 
@@ -155,6 +158,7 @@ func parseConfig(_ text: String) throws -> Config {
         }
     }
     if let v = raw.claude_kitty_sockets { cfg.claudeKittySockets = v.list }
+    if let v = raw.icons { cfg.icons = v }
     for (i, r) in (raw.ignore ?? []).enumerated() {
         var rule = IgnoreRule(app: r.app, bundleID: r.bundle_id)
         if let t = r.title {
@@ -217,6 +221,11 @@ show_hidden: true
 # in tmux). kitty needs remote control: allow_remote_control yes and
 # listen_on unix:/tmp/mykitty in kitty.conf. Sockets to ask (globs):
 # claude_kitty_sockets: ["/tmp/mykitty*", "/tmp/kitty*"]
+
+# Replace an app's icon in the list: bundle id -> image file, "app:<bundle id>"
+# or "sf:<symbol>:#RRGGBB".
+# icons:
+#   org.mozilla.firefox: ~/.config/tabswitcher/icons/firefox.png
 
 # Ignore rules. Every field given in a rule must match:
 #   app:       exact app name

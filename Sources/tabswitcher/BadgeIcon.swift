@@ -69,7 +69,7 @@ enum BadgeIcon {
         }
     }
 
-    private static func loadCustomIcon(_ spec: String) -> NSImage? {
+    static func loadCustomIcon(_ spec: String) -> NSImage? {
         let s = spec.trimmingCharacters(in: .whitespacesAndNewlines)
         if s.hasPrefix("sf:") {
             let (name, color) = splitIconSpec(String(s.dropFirst(3)))
