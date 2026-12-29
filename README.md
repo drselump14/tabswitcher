@@ -36,6 +36,8 @@ The agent list, process names, tags, colors and icons come from the shared `~/.c
 
 kitty needs remote control (`allow_remote_control yes`, `listen_on unix:/tmp/mykitty` in kitty.conf). Every kitty instance's socket matching `claude_kitty_sockets` (default `/tmp/mykitty*`, `/tmp/kitty*`) is asked; a window running a tmux client is looked up on that tmux server. `tabswitcher --claude` prints what it finds. Change the key with `keys.claude_activate` (`[]` turns it off).
 
+A kitty window running `spotify_player` inside tmux is titled Spotify, with a Spotify icon and the current track (`▶ Track • Artists`) on the line below. The track is read from the player's Playback box each time the switcher opens, so it needs that box on screen and a `playback_format` with `{status} {track} • {artists}` on one line.
+
 ## Custom kitty window protocol (`user_vars`)
 
 Any script or TUI inside kitty can customize how its window appears in tabswitcher using kitty `user_vars`:

@@ -98,7 +98,7 @@ final class Switcher {
             guard w.bundleID == kittyBundleID, let l = kitty.labels[w.id] else { return w }
             var item = w
             if !l.title.isEmpty { item.title = l.title }
-            item.subtitle = ClaudeScanner.prettyPath(l.cwd)
+            item.subtitle = l.detail ?? ClaudeScanner.prettyPath(l.cwd)
             if let custom = l.customSubtitle, !custom.isEmpty {
                 item.appName = l.busy ? "\(custom) \u{00B7} working" : custom
             } else {

@@ -440,6 +440,9 @@ private final class RowView: NSView {
                                  .font: NSFont.monospacedSystemFont(ofSize: 11.5, weight: .bold),
                                  .underlineStyle: NSUnderlineStyle.single.rawValue], range: r)
             }
+            // Paths matter most at the end, other text (a playing track) at the start.
+            let isPath = path.hasPrefix("~") || path.hasPrefix("/")
+            sub.lineBreakMode = isPath ? .byTruncatingHead : .byTruncatingTail
             sub.attributedStringValue = p
         }
 

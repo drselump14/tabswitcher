@@ -85,7 +85,7 @@ if CommandLine.arguments.contains("--claude") {
     let found = scan.sessions
     for (id, l) in scan.labels.sorted(by: { $0.key < $1.key }) {
         let tag = l.tag.isEmpty ? "" : "[\(l.tag)] "
-        print("window \(id)\t\(tag)\(l.title)\t\(l.folder)")
+        print("window \(id)\t\(tag)\(l.title)\t\(l.detail ?? l.folder)")
     }
     for s in found {
         let tag = s.tag.isEmpty ? "" : "[\(s.tag)] "

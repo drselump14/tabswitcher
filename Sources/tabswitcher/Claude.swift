@@ -33,6 +33,8 @@ struct KittyLabel: Equatable {
     let badgeColor: String?
     let customIcon: String?
     let customSubtitle: String?
+    /// Shown under the title instead of the folder path (e.g. the playing track).
+    var detail: String? = nil
 }
 
 struct KittyScan: Equatable {
@@ -87,7 +89,8 @@ enum ClaudeScanner {
                     if tabActive && (win["is_active"] as? Bool ?? false) || out.labels[wid] == nil {
                         out.labels[wid] = KittyLabel(title: d.title, folder: folderName(d.cwd), cwd: d.cwd, busy: d.busy,
                                                      tag: d.tag, badgeColor: d.badgeColor,
-                                                     customIcon: d.customIcon, customSubtitle: d.customSubtitle)
+                                                     customIcon: d.customIcon, customSubtitle: d.customSubtitle,
+                                                     detail: d.detail)
                     }
                 }
             }
@@ -100,6 +103,7 @@ enum ClaudeScanner {
     static let claudeIcon = "app:com.anthropic.claudefordesktop"
     static let agyIcon = "bundle:AgyIcon.png"
     static let opencodeIcon = "bundle:OpenCodeIcon.png"
+    static let spotifyIcon = "sbar:spotify:#1DB954"
 
     struct WindowDesc: Equatable {
         var title: String
@@ -110,6 +114,7 @@ enum ClaudeScanner {
         var badgeColor: String? = nil
         var customIcon: String? = nil
         var customSubtitle: String? = nil
+        var detail: String? = nil
     }
 
     /// Applies kitty `user_vars` overrides (`tabswitcher_title`, `tabswitcher_subtitle`,
@@ -213,13 +218,14 @@ enum ClaudeScanner {
             server = [a, tmuxArgs[i + 1]]
             break
         }
-        let fmt = "#{pane_current_command}\t#{pane_title}\t#{pane_current_path}\t#{pane_pid}\t#{pane_active}#{window_active}"
+        let fmt = "#{pane_current_command}\t#{pane_title}\t#{pane_current_path}\t#{pane_pid}\t#{pane_active}#{window_active}\t#{pane_id}"
         guard let data = run(tmux, server + ["list-panes", "-a", "-F", fmt], timeout: 1.0),
               let text = String(data: data, encoding: .utf8) else { return nil }
         var active: WindowDesc?
+        var activePane: (command: String, id: String)?
         for line in text.split(separator: "\n") {
             let f = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
-            guard f.count == 5 else { continue }
+            guard f.count == 6 else { continue }
             if isClaude(command: f[0], title: f[1]) {
                 return describeWindow(for: AgentRegistry.forProcess("claude") ?? AgentRegistry.all[0],
                                       pid: Int(f[3]), terminalTitle: f[1], cwd: f[2])
@@ -229,9 +235,38 @@ enum ClaudeScanner {
             }
             if active == nil || f[4] == "11" {
                 active = WindowDesc(title: paneTitle(title: f[1], command: f[0]), cwd: f[2], busy: false, claude: false)
+                activePane = (f[0], f[5])
+            }
+        }
+        if let (command, pane) = activePane, isSpotifyPlayer(command: command) {
+            active?.title = "Spotify"
+            active?.customIcon = spotifyIcon
+            if let data = run(tmux, server + ["capture-pane", "-p", "-t", pane], timeout: 1.0),
+               let track = nowPlaying(screen: String(decoding: data, as: UTF8.self)) {
+                active?.detail = track
             }
         }
         return active
+    }
+
+    /// Nix wraps the binary, so the process shows up as ".spotify_player".
+    static func isSpotifyPlayer(command: String) -> Bool {
+        command.hasPrefix("spotify_player") || command.hasPrefix(".spotify_player")
+    }
+
+    /// "▶ Track • Artists" from spotify_player's Playback box. Only lines below
+    /// the box header count, because the track list marks the playing row with
+    /// the same icon. nil when the box isn't on screen.
+    static func nowPlaying(screen: String) -> String? {
+        let lines = screen.split(separator: "\n")
+        guard let header = lines.lastIndex(where: { $0.contains("┌Playback") }) else { return nil }
+        for line in lines[(header + 1)...] {
+            guard let icon = ["▶", "▌▌"].lazy.compactMap({ line.range(of: $0) }).first else { continue }
+            let text = line[icon.lowerBound...]
+                .trimmingCharacters(in: CharacterSet(charactersIn: "│").union(.whitespaces))
+            return text.contains(" • ") ? text : nil
+        }
+        return nil
     }
 
     /// tmux's default pane title is the host name; show the command then.

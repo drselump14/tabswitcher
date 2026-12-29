@@ -186,4 +186,18 @@ final class SessionFilesTests: XCTestCase {
         let side = #"{"type":"user","isSidechain":true,"message":{"role":"user","content":"agent prompt goes here"}}"#
         XCTAssertNil(SessionFiles.humanPrompt(side))
     }
+
+    func testSpotifyNowPlaying() {
+        let list = "│▶   2      Other Song • Live        Someone      3:34   │\n"
+        func screen(_ line: String) -> String {
+            list + "┌Playback──────┐\n│\u{10EEEE}\u{10EEEE} \(line)      │\n│ Album │\n└──────┘\n"
+        }
+        XCTAssertEqual(ClaudeScanner.nowPlaying(screen: screen("▶ Secret of my heart • Mai Kuraki")),
+                       "▶ Secret of my heart • Mai Kuraki")
+        XCTAssertEqual(ClaudeScanner.nowPlaying(screen: screen("▌▌ Song • A, B")), "▌▌ Song • A, B")
+        XCTAssertNil(ClaudeScanner.nowPlaying(screen: list))
+        XCTAssertNil(ClaudeScanner.nowPlaying(screen: screen("No playback found")))
+        XCTAssertTrue(ClaudeScanner.isSpotifyPlayer(command: ".spotify_player"))
+        XCTAssertFalse(ClaudeScanner.isSpotifyPlayer(command: "zsh"))
+    }
 }
