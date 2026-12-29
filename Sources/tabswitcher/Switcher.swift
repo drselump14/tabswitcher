@@ -92,7 +92,7 @@ final class Switcher {
         let icons = configStore.config.icons
         return list.map { w in
             var w = w
-            if let spec = w.bundleID.flatMap({ icons[$0] }), let icon = BadgeIcon.loadCustomIcon(spec) {
+            if let spec = icons[w.bundleID ?? w.appName], let icon = BadgeIcon.loadCustomIcon(spec) {
                 w.icon = icon
             }
             guard w.bundleID == kittyBundleID, let l = kitty.labels[w.id] else { return w }

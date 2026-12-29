@@ -81,6 +81,7 @@ show_hidden: true
 
 icons:                # replace an app's icon: image file, "app:<bundle id>" or "sf:<symbol>:#RRGGBB"
   org.mozilla.firefox: ~/.config/tabswitcher/icons/firefox.png
+  mpv: "app:io.mpv"   # no bundle id (Homebrew binary): use the app name
 
 ignore:               # every field given in a rule must match
   - bundle_id: com.apple.finder

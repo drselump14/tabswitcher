@@ -34,6 +34,7 @@ struct Config {
     var keys = Keymap()
     var ignore: [IgnoreRule] = []
     /// Bundle id -> icon spec (see BadgeIcon) shown instead of the app's own icon.
+    /// Programs without a bundle id (e.g. Homebrew's mpv) are matched by app name.
     var icons: [String: String] = [:]
     /// kitty remote-control sockets (globs) to look for Claude sessions in.
     var claudeKittySockets = ClaudeScanner.defaultSockets
@@ -223,9 +224,11 @@ show_hidden: true
 # claude_kitty_sockets: ["/tmp/mykitty*", "/tmp/kitty*"]
 
 # Replace an app's icon in the list: bundle id -> image file, "app:<bundle id>"
-# or "sf:<symbol>:#RRGGBB".
+# or "sf:<symbol>:#RRGGBB". Programs without a bundle id (such as mpv from
+# Homebrew) go by app name.
 # icons:
 #   org.mozilla.firefox: ~/.config/tabswitcher/icons/firefox.png
+#   mpv: "app:io.mpv"
 
 # Ignore rules. Every field given in a rule must match:
 #   app:       exact app name
