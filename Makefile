@@ -36,7 +36,8 @@ install: app
 	-pkill -x tabswitcher && while pgrep -x tabswitcher >/dev/null; do sleep 0.1; done
 	rm -rf $(DEST)
 	cp -R $(APP) $(DEST)
-	open $(DEST)
+	@# LaunchServices can refuse (error -600) right after the old app quits.
+	for i in 1 2 3 4 5; do open $(DEST) && exit 0; sleep 0.5; done; exit 1
 
 run: app
 	-pkill -x tabswitcher && while pgrep -x tabswitcher >/dev/null; do sleep 0.1; done
