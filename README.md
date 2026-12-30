@@ -2,6 +2,12 @@
 
 Vertical, keyboard-driven window switcher for macOS (a Contexts-style clone).
 
+![The switcher list with app windows and kitty sessions](docs/screenshot.png)
+
+> [!WARNING]
+> tabswitcher uses private macOS APIs (SkyLight and Accessibility internals) to
+> see and focus windows on other Spaces. A macOS update can break it.
+
 ## Keys
 
 | Mode | Key | Action |
