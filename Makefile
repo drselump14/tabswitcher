@@ -1,8 +1,10 @@
 APP      := build/tabswitcher.app
 DEST     := /Applications/tabswitcher.app
-# A stable signing identity keeps the Accessibility grant across rebuilds.
-# Ad-hoc (-) works but macOS will ask again after every build.
-SIGN_ID  ?= linkroute-dev
+# Ad-hoc signing (-) works everywhere, but macOS asks for Accessibility again
+# after every build. A stable identity keeps the grant: put
+# "SIGN_ID := <identity>" in local.mk (not tracked).
+-include local.mk
+SIGN_ID  ?= -
 
 .PHONY: build app icon install run clean
 

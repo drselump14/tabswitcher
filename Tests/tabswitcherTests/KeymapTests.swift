@@ -157,12 +157,12 @@ final class SessionFilesTests: XCTestCase {
         XCTAssertEqual(ClaudeScanner.paneTitle(title: "mac.local", command: "zsh"), "zsh")
         XCTAssertEqual(ClaudeScanner.paneTitle(title: "build logs", command: "zsh"), "build logs")
         XCTAssertEqual(ClaudeScanner.folderName(NSHomeDirectory()), "~")
-        XCTAssertEqual(ClaudeScanner.folderName("/a/b/mailsync"), "mailsync")
+        XCTAssertEqual(ClaudeScanner.folderName("/a/b/webapp"), "webapp")
     }
 
     func testProjectDirName() {
-        XCTAssertEqual(SessionFiles.projectDirName("/Users/dr_selump14/repos/my-project/mailsync"),
-                       "-Users-dr-selump14-repos-my-project-mailsync")
+        XCTAssertEqual(SessionFiles.projectDirName("/Users/a_user1/repos/my-project/webapp"),
+                       "-Users-a-user1-repos-my-project-webapp")
     }
 
     func testCleanPrompt() {

@@ -120,12 +120,15 @@ typing still filters.
 
 ```sh
 make install                # builds, signs, copies to /Applications, launches
-make app SIGN_ID=-          # ad-hoc signing if you have no identity
+make app SIGN_ID=<identity> # sign with your own identity (default: ad-hoc)
 make icon                   # rebuild Resources/AppIcon.icns from AppIcon.svg (needs rsvg-convert)
 .build/release/tabswitcher --list   # print the window list and exit (debug)
 .build/release/tabswitcher --demo [query|pin]   # show the panel for 3s (styling)
 TABSWITCHER_DEBUG=1 ...     # log slow per-app scans
 ```
+
+Ad-hoc builds lose the Accessibility grant on every rebuild. To keep it, put
+`SIGN_ID := <identity>` in `local.mk` (not tracked).
 
 Needs **Accessibility** permission (keyboard hook, window control). Turn off any
 other app's `cmd+tab` (Contexts: Preferences → Switchers) so they don't both grab it.
@@ -141,3 +144,7 @@ other app's `cmd+tab` (Contexts: Preferences → Switchers) so they don't both g
 - Keys: a session `CGEventTap`; the panel is a non-activating `NSPanel`, so
   search typing is captured by the tap and focus never leaves your app.
 - Preview: ScreenCaptureKit single-window screenshot, debounced and cached per open.
+
+## License
+
+[MIT](LICENSE)
